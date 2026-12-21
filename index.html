@@ -1,0 +1,2466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jr Lions Lacrosse — Practice & Drill Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; padding: 0; height: 100%; background: #f1f5f9; color: #0f172a; }
+    .no-select { user-select: none; -webkit-user-select: none; }
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    /* Print rules */
+    @media print {
+      body { background: #ffffff !important; }
+      header, #drawing-toolbar, #zoom-hud, #context-pill, .no-print { display: none !important; }
+      #workspace { overflow: visible !important; height: auto !important; padding: 0 !important; }
+      #svg-stage { transform: none !important; box-shadow: none !important; border: none !important; margin: 0 auto !important; }
+      .print-page-break { page-break-before: always; break-before: page; }
+      #print-packet-root { display: block !important; }
+      body.printing-packet #practice-plan-view,
+      body.printing-packet #field-view { display: none !important; }
+    }
+    #print-packet-root { display: none; }
+    /* Context pill animation */
+    #context-pill { transition: opacity 0.12s ease; }
+  </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="bg-[#0b3d2e] text-white border-b-2 border-[#f2c230] px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0 z-30 no-print">
+    <!-- Left: Brand Badge & Layout Dropdown -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-[#f2c230] text-[#0b3d2e] font-black text-base flex items-center justify-center shadow-sm border border-white/40">
+          JL
+        </div>
+        <div class="leading-tight hidden sm:block">
+          <div class="font-extrabold text-sm tracking-tight whitespace-nowrap">Jr Lions Lacrosse</div>
+          <div class="text-[10px] text-emerald-100/80 font-medium whitespace-nowrap">Practice Plan • 4 Stations • Half • Full</div>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-white/20 mx-0.5 hidden sm:block"></div>
+
+      <!-- Layout Dropdown -->
+      <select id="layout-select" title="Switch Layout"
+        class="h-8 px-2.5 rounded-lg bg-white text-slate-900 text-xs font-bold border border-emerald-700 shadow-sm cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-[#f2c230]">
+        <option value="practicePlan">Practice Plan</option>
+        <option value="stations4">4 Stations</option>
+        <option value="halfField">Half Field</option>
+        <option value="fullField">Full Field</option>
+      </select>
+
+      <!-- Undo / Redo -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-undo" title="Undo (Ctrl+Z)"
+          class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 disabled:opacity-40 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+          Undo
+        </button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)"
+          class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 disabled:opacity-40 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+          Redo
+        </button>
+      </div>
+
+      <!-- Field-Only Top Controls -->
+      <div id="field-only-top-controls" class="hidden items-center gap-1.5 flex-wrap">
+        <div class="h-6 w-px bg-white/20 mx-0.5 hidden md:block"></div>
+        <select id="theme-select" title="Field Theme"
+          class="h-8 px-2 rounded-lg bg-emerald-900 text-white text-xs font-semibold border border-white/20 cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-[#f2c230]">
+          <option value="whiteboard">Whiteboard</option>
+          <option value="turf">Green Turf</option>
+        </select>
+        <button id="btn-snap" title="Snap items to 26px grid intersections"
+          class="h-8 px-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold border border-emerald-400/50 whitespace-nowrap shrink-0 cursor-pointer">
+          Snap: ON
+        </button>
+        <button id="btn-creases" title="Toggle goal creases"
+          class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+          Creases: ON
+        </button>
+        <button id="btn-lock-goals" title="Lock or unlock default goals"
+          class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+          Goals Locked
+        </button>
+        <button id="btn-clear-drills" title="Remove all players, cones, balls, notes, and arrows (keeps goals)"
+          class="h-8 px-2.5 rounded-lg bg-rose-700/90 hover:bg-rose-600 text-white text-xs font-semibold border border-rose-400/40 whitespace-nowrap shrink-0 cursor-pointer">
+          Clear Drills
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Share, JSON, PNG, Print, Shortcuts -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-templates" title="Open Templates Library (Save, Rename, Duplicate, Load)"
+        class="h-8 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-[#f2c230] text-xs font-extrabold border border-amber-300/40 whitespace-nowrap shrink-0 cursor-pointer">
+        Templates
+      </button>
+      <button id="btn-copy-link" title="Copy shareable link"
+        class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+        Copy Link
+      </button>
+      <button id="btn-save-json" title="Save backup JSON file"
+        class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+        Save JSON
+      </button>
+      <label for="input-load-json" title="Load backup JSON file"
+        class="h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer flex items-center">
+        Load
+      </label>
+      <input id="input-load-json" type="file" accept=".json,application/json" class="hidden" />
+      <button id="btn-export-png" title="Export active field diagram as PNG"
+        class="hidden h-8 px-2.5 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+        PNG
+      </button>
+      <button id="btn-print" title="Print current view or full practice packet"
+        class="h-8 px-3 rounded-lg bg-[#f2c230] hover:bg-amber-300 text-[#0b3d2e] text-xs font-extrabold shadow-sm whitespace-nowrap shrink-0 cursor-pointer">
+        Print
+      </button>
+      <button id="btn-shortcuts" title="Keyboard & Tablet Controls"
+        class="h-8 w-8 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-xs font-extrabold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer">
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== DRAWING TOOLBAR (FIELD-ONLY) ==================== -->
+  <div id="drawing-toolbar" class="hidden bg-white border-b border-slate-200 px-3 py-1.5 items-center justify-between gap-2 flex-wrap shrink-0 z-20 shadow-xs no-print">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <!-- Select / Box Select -->
+      <button id="tool-select" data-tool="select"
+        class="tool-btn h-8 px-2.5 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer bg-slate-900 text-white border-slate-900">
+        Select
+      </button>
+
+      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+      <!-- Personnel Tokens -->
+      <button data-add-item="offense" title="Add Jr Lions player token"
+        class="h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#0b3d2e] border border-emerald-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+        <span class="w-4 h-4 rounded-full bg-[#0b3d2e] text-[#f2c230] text-[9px] font-black flex items-center justify-center">O</span>
+        Jr Lions
+      </button>
+      <button data-add-item="defense" title="Add Opponent player token"
+        class="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+        <span class="w-4 h-4 rounded-full bg-rose-700 text-white text-[9px] font-black flex items-center justify-center">D</span>
+        Opponent
+      </button>
+      <button data-add-item="goalie" title="Add Goalie token"
+        class="h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+        <span class="w-4 h-4 rounded-full bg-[#f2c230] text-[#0b3d2e] text-[9px] font-black flex items-center justify-center border border-[#0b3d2e]">G</span>
+        Goalie
+      </button>
+      <button data-add-item="coach" title="Add Coach token"
+        class="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+        <span class="w-4 h-4 rounded-full bg-slate-800 text-white text-[9px] font-black flex items-center justify-center">C</span>
+        Coach
+      </button>
+
+      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+      <!-- Equipment & Notes -->
+      <button data-add-item="cone" title="Add Cone"
+        class="h-8 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ▲ Cone
+      </button>
+      <button data-add-item="ball" title="Add single orange Ball (always renders on top)"
+        class="h-8 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer">
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-500 border border-slate-900"></span>
+        Ball
+      </button>
+      <button data-add-item="balls" title="Add 3-Ball cluster"
+        class="h-8 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ●●● Balls
+      </button>
+      <button data-add-item="goal" title="Add Goal"
+        class="h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        + Goal
+      </button>
+      <button data-add-item="note" title="Add Text Note"
+        class="h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        + Note
+      </button>
+
+      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
+
+      <!-- Arrows -->
+      <button data-tool="pass" title="Draw Pass arrow (dashed)"
+        class="tool-btn h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ⇢ Pass
+      </button>
+      <button data-tool="move" title="Draw Move arrow (solid; toggle Dodge ~ after selecting)"
+        class="tool-btn h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        → Move
+      </button>
+      <button data-tool="dodge" title="Draw Dodge arrow (wavy squiggle)"
+        class="tool-btn h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ~ Dodge
+      </button>
+      <button data-tool="shot" title="Draw Shot arrow (double-tick)"
+        class="tool-btn h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ⇒ Shot
+      </button>
+      <button data-tool="pick" title="Draw Pick / Screen line (T-bar)"
+        class="tool-btn h-8 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        ⊣ Pick
+      </button>
+    </div>
+
+    <!-- Right: Selection status & quick actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <span id="sel-status" class="text-xs font-semibold text-slate-500 mr-1 whitespace-nowrap">Selected: None</span>
+      <button id="btn-sel-label" disabled
+        class="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        Label
+      </button>
+      <button id="btn-sel-copy" disabled
+        class="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 border border-slate-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        Copy
+      </button>
+      <button id="btn-sel-delete" disabled
+        class="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 border border-rose-200 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer">
+        Delete
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main id="workspace" class="flex-1 overflow-auto relative bg-slate-100">
+
+    <!-- ===== PRACTICE PLAN VIEW ===== -->
+    <section id="practice-plan-view" class="max-w-5xl mx-auto p-4 sm:p-6 space-y-5">
+      <!-- Practice Header Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Jr Lions Lacrosse Organizer</div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Practice Plan</h1>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="pp-total-time" class="px-3 py-1.5 rounded-xl bg-[#0b3d2e] text-[#f2c230] text-xs font-extrabold whitespace-nowrap">
+              Total: 60 min
+            </span>
+            <span id="pp-clock-range" class="hidden px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold whitespace-nowrap border border-amber-300">
+            </span>
+            <button id="btn-pp-reset"
+              class="h-8 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer whitespace-nowrap">
+              Reset Default
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Team / Practice Title</label>
+            <input id="pp-title" type="text" placeholder="e.g., Jr Lions 4th Grade — Practice #4"
+              class="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Date</label>
+            <input id="pp-date" type="date"
+              class="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] font-bold text-slate-500 uppercase">Start Time</label>
+              <button id="pp-clear-time" class="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer">Clear</button>
+            </div>
+            <input id="pp-start-time" type="time"
+              class="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-4">
+            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Practice Focus / Theme</label>
+            <input id="pp-focus" type="text" placeholder="e.g., Ground Balls, Spacing & Quick Stick Passing"
+              class="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Timed Practice Schedule -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-base font-extrabold text-slate-900">Timed Practice Schedule</h2>
+          <button id="btn-pp-add-top"
+            class="h-8 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer">
+            + Add Drill Segment
+          </button>
+        </div>
+
+        <div id="pp-blocks-list" class="space-y-3"></div>
+
+        <div class="pt-1 flex justify-center">
+          <button id="btn-pp-add-bottom"
+            class="h-9 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold cursor-pointer">
+            + Add Drill Segment
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Checklist Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pb-8">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+          <label class="block text-xs font-extrabold text-slate-800 uppercase tracking-wide">Equipment & Setup Checklist</label>
+          <textarea id="pp-equipment" rows="5" placeholder="Buckets of balls, cones, pinnies, whistle, first aid kit..."
+            class="w-full p-3 rounded-xl border border-slate-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"></textarea>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+          <label class="block text-xs font-extrabold text-slate-800 uppercase tracking-wide">Coaching Points & NJJLL Reminders</label>
+          <textarea id="pp-notes" rows="5" placeholder="Two-hand ground balls, keep feet moving, communicate on defense..."
+            class="w-full p-3 rounded-xl border border-slate-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== FIELD WHITEBOARD VIEW ===== -->
+    <section id="field-view" class="hidden min-h-full w-full p-4 flex flex-col items-center justify-start relative">
+      <div id="svg-stage" class="bg-white rounded-2xl shadow-lg border border-slate-300 overflow-visible origin-top no-select relative">
+        <svg id="board-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1160" width="900" height="1044" class="block touch-none"></svg>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FLOATING CONTEXT MENU PILL ==================== -->
+  <div id="context-pill"
+    class="hidden fixed z-40 bg-slate-900/95 text-white px-2.5 py-1.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-1.5 flex-wrap max-w-[95vw] no-print">
+  </div>
+
+  <!-- ==================== ZOOM HUD (FIELD-ONLY) ==================== -->
+  <div id="zoom-hud"
+    class="hidden fixed bottom-4 right-4 z-30 bg-white/95 backdrop-blur border border-slate-300 rounded-xl shadow-lg px-1.5 py-1 items-center gap-1 no-print">
+    <button id="btn-zoom-out" class="h-7 w-7 rounded-lg hover:bg-slate-100 text-sm font-bold text-slate-800 cursor-pointer">−</button>
+    <button id="btn-zoom-reset" class="h-7 px-2 rounded-lg hover:bg-slate-100 text-xs font-extrabold text-slate-800 cursor-pointer min-w-[46px]">100%</button>
+    <button id="btn-zoom-in" class="h-7 w-7 rounded-lg hover:bg-slate-100 text-sm font-bold text-slate-800 cursor-pointer">+</button>
+    <button id="btn-zoom-fit" class="h-7 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer">Fit</button>
+  </div>
+
+  <!-- ==================== EDIT MODAL ==================== -->
+  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+      <h3 id="edit-modal-title" class="text-base font-extrabold text-slate-900">Edit</h3>
+      <div class="space-y-3">
+        <div>
+          <label id="edit-modal-label" class="block text-xs font-bold text-slate-600 mb-1">Value</label>
+          <input id="edit-modal-input" type="text"
+            class="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          <textarea id="edit-modal-textarea" rows="3"
+            class="hidden w-full p-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+        </div>
+        <div id="edit-modal-fontsize-wrap" class="hidden">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Note Font Size</label>
+          <select id="edit-modal-fontsize" class="w-full h-9 px-3 rounded-xl border border-slate-300 text-sm font-semibold">
+            <option value="12">12px</option>
+            <option value="14">14px</option>
+            <option value="16" selected>16px</option>
+            <option value="18">18px</option>
+            <option value="22">22px</option>
+            <option value="26">26px</option>
+            <option value="32">32px</option>
+            <option value="40">40px</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="edit-modal-cancel" class="h-9 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">Cancel</button>
+        <button id="edit-modal-save" class="h-9 px-4 rounded-xl bg-[#0b3d2e] hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM MODAL ==================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <h3 id="confirm-modal-title" class="text-base font-extrabold text-slate-900">Confirm</h3>
+      <p id="confirm-modal-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-modal-cancel" class="h-9 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">Cancel</button>
+        <button id="confirm-modal-ok" class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRINT MODAL ==================== -->
+  <div id="print-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <h3 class="text-base font-extrabold text-slate-900">Print Options</h3>
+      <div class="space-y-2 text-sm text-slate-700">
+        <button id="btn-print-current"
+          class="w-full h-10 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs text-left cursor-pointer border border-slate-300">
+          Print Current View Only
+        </button>
+        <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-extrabold text-slate-800">Full Practice Packet</div>
+          <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-stations4" checked /> Include 4 Stations</label>
+          <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-halfField" checked /> Include Half Field</label>
+          <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-fullField" /> Include Full Field</label>
+          <button id="btn-print-packet"
+            class="w-full h-9 mt-1 rounded-xl bg-[#0b3d2e] hover:bg-emerald-800 text-[#f2c230] font-bold text-xs cursor-pointer">
+            Print Full Practice Packet
+          </button>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button id="print-modal-close" class="h-8 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TEMPLATES LIBRARY MODAL ==================== -->
+  <div id="templates-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-[#0b3d2e] text-white flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold tracking-tight">Templates Library</h3>
+          <p class="text-[11px] text-emerald-100/80">Save, load, rename, duplicate, update, or delete templates for every layout</p>
+        </div>
+        <button id="templates-modal-close" class="h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">Close</button>
+      </div>
+
+      <!-- Layout Tabs -->
+      <div class="px-5 pt-3 pb-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 flex-wrap shrink-0">
+        <button data-tpl-tab="practicePlan" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Practice Plan</button>
+        <button data-tpl-tab="stations4" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">4 Stations</button>
+        <button data-tpl-tab="halfField" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Half Field</button>
+        <button data-tpl-tab="fullField" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Full Field</button>
+      </div>
+
+      <!-- Save Current Bar -->
+      <div class="px-5 py-3 bg-white border-b border-slate-200 flex items-center gap-2 flex-wrap shrink-0">
+        <input id="tpl-new-name" type="text" placeholder="Template name (e.g., Ground Ball Circuit)..."
+          class="flex-1 min-w-[200px] h-9 px-3 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        <button id="btn-tpl-save-new"
+          class="h-9 px-3.5 rounded-xl bg-[#0b3d2e] hover:bg-emerald-800 text-[#f2c230] text-xs font-extrabold cursor-pointer whitespace-nowrap">
+          + Save Current
+        </button>
+      </div>
+
+      <!-- Saved Templates List -->
+      <div id="tpl-list" class="p-5 overflow-y-auto space-y-2.5 flex-1 bg-slate-50/50"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SHORTCUTS MODAL ==================== -->
+  <div id="shortcuts-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-3">
+      <h3 class="text-base font-extrabold text-slate-900">Keyboard & Canvas Controls</h3>
+      <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-5">
+        <li><b>Drag</b> any token, cone, ball, note, or arrow handle directly on the field.</li>
+        <li><b>Double-click</b> any token, note, <code>STATION 1–4</code>, <code>HALF FIELD</code>, <code>FULL FIELD</code>, or banner title/subtitle to edit.</li>
+        <li><b>Click-drag</b> empty field space to box-select multiple items.</li>
+        <li><b>Shift + Click</b> to add/remove items from selection.</li>
+        <li><b>Ctrl/Cmd + Z</b> Undo, <b>Ctrl/Cmd + Y</b> Redo.</li>
+        <li><b>Delete / Backspace</b> removes selected items.</li>
+        <li><b>Ctrl/Cmd + Scroll</b> zooms the field canvas in/out.</li>
+        <li><b>Move Arrow → Dodge ~</b> turns any solid Move arrow into a wavy dodge squiggle.</li>
+      </ul>
+      <div class="flex justify-end pt-1">
+        <button id="shortcuts-modal-close" class="h-8 px-4 rounded-xl bg-[#0b3d2e] text-white text-xs font-bold cursor-pointer">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xl no-print"></div>
+
+  <!-- ==================== PRINT PACKET CONTAINER ==================== -->
+  <div id="print-packet-root"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================== CONSTANTS ======================== */
+      const STORAGE_KEY = 'jrlions_lacrosse_builder_v1616';
+      const TEMPLATES_KEY = 'jrlions_lacrosse_templates_v1';
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const GRID_STEP = 26;
+      const GRID_ORIGIN_X = 32;
+      const GRID_ORIGIN_Y = 205;
+
+      const DEFAULT_STATION_LABELS = ['STATION 1', 'STATION 2', 'STATION 3', 'STATION 4'];
+
+      const CONE_COLORS = [
+        { id: 'orange', label: 'Orange', fill: '#f97316', stroke: '#9a3412' },
+        { id: 'yellow', label: 'Yellow', fill: '#facc15', stroke: '#854d0e' },
+        { id: 'red',    label: 'Red',    fill: '#ef4444', stroke: '#991b1b' },
+        { id: 'blue',   label: 'Blue',   fill: '#3b82f6', stroke: '#1e40af' },
+        { id: 'green',  label: 'Green',  fill: '#22c55e', stroke: '#166534' },
+        { id: 'black',  label: 'Black',  fill: '#1e293b', stroke: '#0f172a' }
+      ];
+
+      const JR_LIONS_POSITIONS = ['O', 'M1', 'M2', 'M3', 'A1', 'A2', 'A3', 'D1', 'D2', 'D3', 'LSM', 'FO'];
+      const OPPONENT_POSITIONS = ['D', 'A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'D1', 'D2', 'D3', 'LSM', 'FO'];
+
+      const THEMES = {
+        whiteboard: {
+          pageBg: '#ffffff',
+          fieldBg: '#ffffff',
+          line: '#0f172a',
+          dot: 'rgba(15,23,42,0.14)',
+          labelFill: '#0b3d2e',
+          subLine: '#475569',
+          creaseFill: '#f1f5f9',
+          bannerBg: '#0b3d2e',
+          bannerText: '#ffffff',
+          bannerSub: '#e2e8f0',
+          legendBg: '#f8fafc',
+          legendBorder: '#cbd5e1',
+          legendText: '#0f172a',
+          arrowDark: '#0f172a',
+          arrowShot: '#b91c1c',
+          arrowPass: '#0369a1'
+        },
+        turf: {
+          pageBg: '#14532d',
+          fieldBg: '#166534',
+          line: '#ffffff',
+          dot: 'rgba(255,255,255,0.16)',
+          labelFill: '#f2c230',
+          subLine: 'rgba(255,255,255,0.75)',
+          creaseFill: 'rgba(255,255,255,0.16)',
+          bannerBg: '#0b3d2e',
+          bannerText: '#ffffff',
+          bannerSub: '#d1fae5',
+          legendBg: '#0f4c35',
+          legendBorder: '#1f6f50',
+          legendText: '#f8fafc',
+          arrowDark: '#f8fafc',
+          arrowShot: '#fca5a5',
+          arrowPass: '#bae6fd'
+        }
+      };
+
+      const LAYOUT_DIMS = {
+        stations4: { viewW: 1000, viewH: 1160, fieldTop: 205, fieldBottom: 1087, fieldLeft: 32, fieldRight: 968 },
+        halfField: { viewW: 1000, viewH: 1160, fieldTop: 205, fieldBottom: 1087, fieldLeft: 32, fieldRight: 968 },
+        fullField: { viewW: 1000, viewH: 1290, fieldTop: 205, fieldBottom: 1245, fieldLeft: 32, fieldRight: 968 }
+      };
+
+      /* ======================== DEFAULT DATA ======================== */
+      function defaultGoals(layoutKey) {
+        if (layoutKey === 'stations4') {
+          return [
+            { id: 'g-s1', type: 'goal', x: 266, y: 309, rot: 0,   defaultGoal: true },
+            { id: 'g-s2', type: 'goal', x: 734, y: 309, rot: 0,   defaultGoal: true },
+            { id: 'g-s3', type: 'goal', x: 266, y: 985, rot: 180, defaultGoal: true },
+            { id: 'g-s4', type: 'goal', x: 734, y: 985, rot: 180, defaultGoal: true }
+          ];
+        }
+        if (layoutKey === 'halfField') {
+          return [
+            { id: 'g-hf', type: 'goal', x: 500, y: 361, rot: 0, defaultGoal: true }
+          ];
+        }
+        return [
+          { id: 'g-ff-top', type: 'goal', x: 500, y: 283, rot: 0,   defaultGoal: true },
+          { id: 'g-ff-bot', type: 'goal', x: 500, y: 1167, rot: 180, defaultGoal: true }
+        ];
+      }
+
+      function defaultBoard(layoutKey) {
+        const titles = {
+          stations4: { title: '4-Station Practice Layout', subtitle: 'Double-click any station label or banner to edit' },
+          halfField: { title: 'Half Field Drill', subtitle: '60 × 55 yd proportions • Double-click title to edit' },
+          fullField: { title: 'Full Field Set', subtitle: '60 × 110 yd proportions • Double-click title to edit' }
+        };
+        const base = {
+          title: titles[layoutKey].title,
+          subtitle: titles[layoutKey].subtitle,
+          items: defaultGoals(layoutKey),
+          arrows: []
+        };
+        if (layoutKey === 'stations4') {
+          base.stationLabels = [...DEFAULT_STATION_LABELS];
+        }
+        return base;
+      }
+
+      function defaultPracticePlan() {
+        return {
+          title: 'Jr Lions Lacrosse — Practice Plan',
+          date: '',
+          startTime: '17:30',
+          focus: 'Ground Balls, Quick Stick Passing & Team Spacing',
+          equipment: '• 2 buckets of lacrosse balls\n• 12–16 cones\n• Pennies (2 colors)\n• Whistle & stopwatch\n• First aid kit & water',
+          notes: '• Two hands on the stick, get low on ground balls\n• Keep feet moving before and after every pass\n• Communicate early on defense ("I got ball", "I\'m hot")',
+          blocks: [
+            { id: uid('blk'), title: 'Dynamic Warm-Up & Stick Work', duration: 10, link: 'all', details: 'High knees, shuffles, partner passing (right/left, quick sticks).' },
+            { id: uid('blk'), title: '4-Station Skill Rotations', duration: 25, link: 'stations4', details: '6 min per station:\n• St 1: Ground Ball Battles\n• St 2: Dodging & Shooting\n• St 3: 2v1 Spacing\n• St 4: Goalie / Clearing' },
+            { id: uid('blk'), title: 'Half Field Offense / Defense Concepts', duration: 15, link: 'halfField', details: 'Work on picks, off-ball cuts, and defensive slides.' },
+            { id: uid('blk'), title: 'Full Field Transition & Wrap-Up', duration: 10, link: 'fullField', details: 'Fast breaks, ride/clear reps, and team huddle.' }
+          ]
+        };
+      }
+
+      function defaultState() {
+        return {
+          layout: 'practicePlan',
+          theme: 'whiteboard',
+          snap: true,
+          showCreases: true,
+          goalsLocked: true,
+          practicePlan: defaultPracticePlan(),
+          boards: {
+            stations4: defaultBoard('stations4'),
+            halfField: defaultBoard('halfField'),
+            fullField: defaultBoard('fullField')
+          }
+        };
+      }
+
+      /* ======================== HELPERS ======================== */
+      function uid(prefix = 'id') {
+        return prefix + '-' + Math.random().toString(36).slice(2, 9);
+      }
+
+      function snapVal(val, origin) {
+        return origin + Math.round((val - origin) / GRID_STEP) * GRID_STEP;
+      }
+
+      function snapPoint(x, y) {
+        if (!state.snap) return { x: Math.round(x), y: Math.round(y) };
+        return { x: snapVal(x, GRID_ORIGIN_X), y: snapVal(y, GRID_ORIGIN_Y) };
+      }
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function formatClock(totalMinutes) {
+        const wrapped = ((totalMinutes % 1440) + 1440) % 1440;
+        const h24 = Math.floor(wrapped / 60);
+        const m = wrapped % 60;
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = h24 % 12 || 12;
+        return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+      }
+
+      function parseTimeToMinutes(str) {
+        if (!str || !str.includes(':')) return null;
+        const [h, m] = str.split(':').map(Number);
+        if (Number.isNaN(h) || Number.isNaN(m)) return null;
+        return h * 60 + m;
+      }
+
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Link copied to clipboard!');
+        } catch (e) {
+          showToast('Could not copy link');
+        }
+        document.body.removeChild(ta);
+      }
+
+      /* ======================== STATE & HISTORY ======================== */
+      let state = normalizeState(loadRawState());
+      let undoStack = [];
+      let redoStack = [];
+      let activeTool = 'select'; // 'select' | 'pass' | 'move' | 'shot' | 'pick'
+      let selectedItemIds = new Set();
+      let selectedArrowId = null;
+      let zoomPct = 100;
+      let dragState = null; // { kind: 'items'|'arrow-start'|'arrow-mid'|'arrow-end'|'draw'|'box', ... }
+      let activeTemplateTab = 'practicePlan';
+      let savedTemplates = loadTemplates();
+
+      function emptyTemplatesStore() {
+        return { practicePlan: [], stations4: [], halfField: [], fullField: [] };
+      }
+
+      function loadTemplates() {
+        try {
+          const raw = localStorage.getItem(TEMPLATES_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              practicePlan: Array.isArray(parsed.practicePlan) ? parsed.practicePlan : [],
+              stations4: Array.isArray(parsed.stations4) ? parsed.stations4 : [],
+              halfField: Array.isArray(parsed.halfField) ? parsed.halfField : [],
+              fullField: Array.isArray(parsed.fullField) ? parsed.fullField : []
+            };
+          }
+        } catch (e) { /* ignore */ }
+        return emptyTemplatesStore();
+      }
+
+      function saveTemplatesStore() {
+        try {
+          localStorage.setItem(TEMPLATES_KEY, JSON.stringify(savedTemplates));
+        } catch (e) { showToast('Could not save templates'); }
+      }
+
+      function snapshotLayoutData(layoutKey) {
+        return layoutKey === 'practicePlan'
+          ? clone(state.practicePlan)
+          : clone(state.boards[layoutKey]);
+      }
+
+      function formatTemplateSummary(layoutKey, data) {
+        if (layoutKey === 'practicePlan') {
+          const blocks = Array.isArray(data.blocks) ? data.blocks : [];
+          const totalMin = blocks.reduce((s, b) => s + (Number(b.duration) || 0), 0);
+          return `${totalMin} min • ${blocks.length} segment${blocks.length === 1 ? '' : 's'}`;
+        }
+        const items = Array.isArray(data.items) ? data.items.filter(i => i.type !== 'goal').length : 0;
+        const arrows = Array.isArray(data.arrows) ? data.arrows.length : 0;
+        return `${items} item${items === 1 ? '' : 's'} • ${arrows} arrow${arrows === 1 ? '' : 's'}`;
+      }
+
+      function renderTemplatesModal() {
+        const layoutNames = {
+          practicePlan: 'Practice Plan',
+          stations4: '4 Stations',
+          halfField: 'Half Field',
+          fullField: 'Full Field'
+        };
+        document.querySelectorAll('.tpl-tab-btn').forEach(btn => {
+          const isAct = btn.getAttribute('data-tpl-tab') === activeTemplateTab;
+          btn.className = isAct
+            ? 'tpl-tab-btn h-8 px-3 rounded-lg text-xs font-extrabold border bg-[#0b3d2e] text-[#f2c230] border-[#0b3d2e] cursor-pointer'
+            : 'tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border bg-white hover:bg-slate-100 text-slate-700 border-slate-300 cursor-pointer';
+        });
+
+        const saveBtn = document.getElementById('btn-tpl-save-new');
+        saveBtn.textContent = `+ Save Current ${layoutNames[activeTemplateTab]}`;
+
+        const list = document.getElementById('tpl-list');
+        list.innerHTML = '';
+        const arr = savedTemplates[activeTemplateTab] || [];
+
+        if (arr.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-center py-8 px-4 rounded-xl border border-dashed border-slate-300 bg-white text-slate-500 text-xs font-medium';
+          empty.textContent = `No saved ${layoutNames[activeTemplateTab]} templates yet. Enter a name above and click "+ Save Current" to create one.`;
+          list.appendChild(empty);
+          return;
+        }
+
+        arr.forEach(tpl => {
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-3.5 flex items-center justify-between gap-3 flex-wrap';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-[160px] flex-1';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'text-sm font-extrabold text-slate-900 truncate';
+          nameEl.textContent = tpl.name;
+          const metaEl = document.createElement('div');
+          metaEl.className = 'text-[11px] font-medium text-slate-500 mt-0.5';
+          const dateStr = tpl.updatedAt ? new Date(tpl.updatedAt).toLocaleDateString() : '';
+          metaEl.textContent = `${formatTemplateSummary(activeTemplateTab, tpl.data)}${dateStr ? ' • Updated ' + dateStr : ''}`;
+          info.appendChild(nameEl);
+          info.appendChild(metaEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-1.5 flex-wrap shrink-0';
+
+          const mkAct = (label, fn, cls) => {
+            const b = document.createElement('button');
+            b.textContent = label;
+            b.className = `h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer whitespace-nowrap ${cls}`;
+            b.onclick = fn;
+            return b;
+          };
+
+          actions.appendChild(mkAct('Load', () => {
+            pushUndo();
+            if (activeTemplateTab === 'practicePlan') {
+              state.practicePlan = clone(tpl.data);
+            } else {
+              state.boards[activeTemplateTab] = normalizeBoard(activeTemplateTab, clone(tpl.data));
+            }
+            state.layout = activeTemplateTab;
+            selectedItemIds.clear();
+            selectedArrowId = null;
+            saveState();
+            document.getElementById('templates-modal').classList.add('hidden');
+            render();
+            showToast(`Loaded "${tpl.name}"`);
+          }, 'bg-[#0b3d2e] hover:bg-emerald-800 text-[#f2c230] border-[#0b3d2e]'));
+
+          actions.appendChild(mkAct('Update', () => {
+            openConfirmModal(
+              'Update Template?',
+              `Overwrite "${tpl.name}" with your current ${layoutNames[activeTemplateTab]} layout?`,
+              () => {
+                tpl.data = snapshotLayoutData(activeTemplateTab);
+                tpl.updatedAt = new Date().toISOString();
+                saveTemplatesStore();
+                renderTemplatesModal();
+                showToast(`Updated "${tpl.name}"`);
+              }
+            );
+          }, 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'));
+
+          actions.appendChild(mkAct('Rename', () => {
+            openEditModal({
+              title: 'Rename Template',
+              label: 'New Template Name',
+              value: tpl.name,
+              onSave: val => {
+                const next = val.trim();
+                if (!next) return;
+                tpl.name = next;
+                tpl.updatedAt = new Date().toISOString();
+                saveTemplatesStore();
+                renderTemplatesModal();
+                showToast(`Renamed to "${next}"`);
+              }
+            });
+          }, 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'));
+
+          actions.appendChild(mkAct('Duplicate', () => {
+            const dup = {
+              id: uid('tpl'),
+              name: `${tpl.name} (Copy)`,
+              updatedAt: new Date().toISOString(),
+              data: clone(tpl.data)
+            };
+            savedTemplates[activeTemplateTab].unshift(dup);
+            saveTemplatesStore();
+            renderTemplatesModal();
+            showToast(`Duplicated "${tpl.name}"`);
+          }, 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'));
+
+          actions.appendChild(mkAct('Delete', () => {
+            openConfirmModal(
+              'Delete Template?',
+              `Permanently delete "${tpl.name}" from your saved ${layoutNames[activeTemplateTab]} templates?`,
+              () => {
+                savedTemplates[activeTemplateTab] = savedTemplates[activeTemplateTab].filter(t => t.id !== tpl.id);
+                saveTemplatesStore();
+                renderTemplatesModal();
+                showToast(`Deleted "${tpl.name}"`);
+              }
+            );
+          }, 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'));
+
+          card.appendChild(info);
+          card.appendChild(actions);
+          list.appendChild(card);
+        });
+      }
+
+      function normalizeBoard(layoutKey, rawBoard) {
+        const def = defaultBoard(layoutKey);
+        const b = (rawBoard && typeof rawBoard === 'object') ? rawBoard : {};
+        const out = {
+          title: typeof b.title === 'string' && b.title.trim() ? b.title : def.title,
+          subtitle: typeof b.subtitle === 'string' ? b.subtitle : def.subtitle,
+          items: Array.isArray(b.items) ? b.items.map(it => ({ ...it })) : def.items,
+          arrows: Array.isArray(b.arrows) ? b.arrows.map(ar => ({ ...ar })) : []
+        };
+        if (layoutKey === 'stations4') {
+          out.stationLabels = (Array.isArray(b.stationLabels) && b.stationLabels.length === 4)
+            ? b.stationLabels.map((lbl, i) => String(lbl || DEFAULT_STATION_LABELS[i]))
+            : [...DEFAULT_STATION_LABELS];
+        }
+        return out;
+      }
+
+      function normalizeState(raw) {
+        const def = defaultState();
+        if (!raw || typeof raw !== 'object') return def;
+        const layout = ['practicePlan', 'stations4', 'halfField', 'fullField'].includes(raw.layout) ? raw.layout : 'practicePlan';
+        const theme = ['whiteboard', 'turf'].includes(raw.theme) ? raw.theme : 'whiteboard';
+        const ppRaw = raw.practicePlan && typeof raw.practicePlan === 'object' ? raw.practicePlan : def.practicePlan;
+        return {
+          layout,
+          theme,
+          snap: typeof raw.snap === 'boolean' ? raw.snap : true,
+          showCreases: typeof raw.showCreases === 'boolean' ? raw.showCreases : true,
+          goalsLocked: typeof raw.goalsLocked === 'boolean' ? raw.goalsLocked : true,
+          practicePlan: {
+            title: String(ppRaw.title || def.practicePlan.title),
+            date: String(ppRaw.date || ''),
+            startTime: String(ppRaw.startTime || ''),
+            focus: String(ppRaw.focus || ''),
+            equipment: String(ppRaw.equipment || ''),
+            notes: String(ppRaw.notes || ''),
+            blocks: Array.isArray(ppRaw.blocks) ? ppRaw.blocks.map(b => ({
+              id: b.id || uid('blk'),
+              title: String(b.title || ''),
+              duration: Math.max(0, Number(b.duration) || 0),
+              link: String(b.link || 'all'),
+              details: String(b.details || '')
+            })) : def.practicePlan.blocks
+          },
+          boards: {
+            stations4: normalizeBoard('stations4', raw.boards && raw.boards.stations4),
+            halfField: normalizeBoard('halfField', raw.boards && raw.boards.halfField),
+            fullField: normalizeBoard('fullField', raw.boards && raw.boards.fullField)
+          }
+        };
+      }
+
+      function loadRawState() {
+        try {
+          if (location.hash && location.hash.startsWith('#share=')) {
+            const encoded = location.hash.slice(7);
+            const json = decodeURIComponent(escape(atob(encoded)));
+            return JSON.parse(json);
+          }
+        } catch (e) { /* ignore invalid share hash */ }
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return JSON.parse(saved);
+        } catch (e) { /* ignore */ }
+        return null;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) { /* ignore quota errors */ }
+      }
+
+      function pushUndo() {
+        undoStack.push(clone(state));
+        if (undoStack.length > 20) undoStack.shift();
+        redoStack = [];
+      }
+
+      function getCurrentBoard() {
+        return state.boards[state.layout === 'practicePlan' ? 'stations4' : state.layout];
+      }
+
+      /* ======================== MODALS ======================== */
+      function openEditModal({ title, label, value, multiline = false, fontSize = null, onSave }) {
+        const modal = document.getElementById('edit-modal');
+        const input = document.getElementById('edit-modal-input');
+        const ta = document.getElementById('edit-modal-textarea');
+        const fsWrap = document.getElementById('edit-modal-fontsize-wrap');
+        const fsSel = document.getElementById('edit-modal-fontsize');
+
+        document.getElementById('edit-modal-title').textContent = title;
+        document.getElementById('edit-modal-label').textContent = label;
+
+        if (multiline) {
+          input.classList.add('hidden');
+          ta.classList.remove('hidden');
+          ta.value = value || '';
+        } else {
+          ta.classList.add('hidden');
+          input.classList.remove('hidden');
+          input.value = value || '';
+        }
+
+        if (fontSize != null) {
+          fsWrap.classList.remove('hidden');
+          fsSel.value = String(fontSize);
+        } else {
+          fsWrap.classList.add('hidden');
+        }
+
+        modal.classList.remove('hidden');
+        setTimeout(() => (multiline ? ta : input).focus(), 30);
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          document.getElementById('edit-modal-save').onclick = null;
+          document.getElementById('edit-modal-cancel').onclick = null;
+        };
+
+        document.getElementById('edit-modal-cancel').onclick = cleanup;
+        document.getElementById('edit-modal-save').onclick = () => {
+          const val = multiline ? ta.value : input.value;
+          const fs = fontSize != null ? Number(fsSel.value) : null;
+          cleanup();
+          onSave(val, fs);
+        };
+      }
+
+      function openConfirmModal(title, message, onConfirm) {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-modal-title').textContent = title;
+        document.getElementById('confirm-modal-message').textContent = message;
+        modal.classList.remove('hidden');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          document.getElementById('confirm-modal-ok').onclick = null;
+          document.getElementById('confirm-modal-cancel').onclick = null;
+        };
+
+        document.getElementById('confirm-modal-cancel').onclick = cleanup;
+        document.getElementById('confirm-modal-ok').onclick = () => {
+          cleanup();
+          onConfirm();
+        };
+      }
+
+      /* ======================== RENDER CONTROLS ======================== */
+      function updateControls() {
+        const isField = state.layout !== 'practicePlan';
+        document.getElementById('layout-select').value = state.layout;
+        document.getElementById('theme-select').value = state.theme;
+        document.getElementById('btn-undo').disabled = undoStack.length === 0;
+        document.getElementById('btn-redo').disabled = redoStack.length === 0;
+
+        document.getElementById('btn-snap').textContent = `Snap: ${state.snap ? 'ON' : 'OFF'}`;
+        document.getElementById('btn-snap').className = state.snap
+          ? 'h-8 px-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold border border-emerald-400/50 whitespace-nowrap shrink-0 cursor-pointer'
+          : 'h-8 px-2.5 rounded-lg bg-emerald-900/70 text-emerald-100 text-xs font-semibold border border-white/15 whitespace-nowrap shrink-0 cursor-pointer';
+
+        document.getElementById('btn-creases').textContent = `Creases: ${state.showCreases ? 'ON' : 'OFF'}`;
+        document.getElementById('btn-lock-goals').textContent = state.goalsLocked ? 'Goals Locked' : 'Goals Unlocked';
+
+        const fieldTop = document.getElementById('field-only-top-controls');
+        const toolbar = document.getElementById('drawing-toolbar');
+        const pngBtn = document.getElementById('btn-export-png');
+        const zoomHud = document.getElementById('zoom-hud');
+
+        if (isField) {
+          fieldTop.classList.remove('hidden'); fieldTop.classList.add('flex');
+          toolbar.classList.remove('hidden'); toolbar.classList.add('flex');
+          pngBtn.classList.remove('hidden');
+          zoomHud.classList.remove('hidden'); zoomHud.classList.add('flex');
+          document.getElementById('practice-plan-view').classList.add('hidden');
+          document.getElementById('field-view').classList.remove('hidden');
+        } else {
+          fieldTop.classList.add('hidden'); fieldTop.classList.remove('flex');
+          toolbar.classList.add('hidden'); toolbar.classList.remove('flex');
+          pngBtn.classList.add('hidden');
+          zoomHud.classList.add('hidden'); zoomHud.classList.remove('flex');
+          document.getElementById('field-view').classList.add('hidden');
+          document.getElementById('practice-plan-view').classList.remove('hidden');
+          document.getElementById('context-pill').classList.add('hidden');
+        }
+
+        // Highlight active tool
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+          const isAct = btn.getAttribute('data-tool') === activeTool;
+          btn.className = isAct
+            ? 'tool-btn h-8 px-2.5 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer bg-slate-900 text-white border-slate-900'
+            : 'tool-btn h-8 px-2.5 rounded-lg text-xs font-bold border whitespace-nowrap shrink-0 cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-300';
+        });
+
+        // Selection buttons
+        const selStatus = document.getElementById('sel-status');
+        const btnLbl = document.getElementById('btn-sel-label');
+        const btnCopy = document.getElementById('btn-sel-copy');
+        const btnDel = document.getElementById('btn-sel-delete');
+
+        if (selectedArrowId) {
+          const ar = getCurrentBoard().arrows.find(a => a.id === selectedArrowId);
+          selStatus.textContent = ar ? `Selected: ${ar.type.toUpperCase()} Arrow` : 'Selected: None';
+          btnLbl.disabled = true;
+          btnCopy.disabled = !ar;
+          btnDel.disabled = !ar;
+        } else if (selectedItemIds.size > 0) {
+          const items = getCurrentBoard().items.filter(it => selectedItemIds.has(it.id));
+          if (items.length === 1) {
+            const it = items[0];
+            selStatus.textContent = `Selected: ${it.type}`;
+            btnLbl.disabled = !['offense', 'defense', 'goalie', 'coach', 'note'].includes(it.type);
+            btnCopy.disabled = (it.type === 'goal' && state.goalsLocked);
+            btnDel.disabled = (it.type === 'goal' && state.goalsLocked);
+          } else {
+            selStatus.textContent = `Selected: ${items.length} items`;
+            btnLbl.disabled = true;
+            btnCopy.disabled = false;
+            btnDel.disabled = false;
+          }
+        } else {
+          selStatus.textContent = 'Selected: None';
+          btnLbl.disabled = true;
+          btnCopy.disabled = true;
+          btnDel.disabled = true;
+        }
+      }
+
+      /* ======================== RENDER PRACTICE PLAN ======================== */
+      function renderPracticePlan() {
+        const pp = state.practicePlan;
+        document.getElementById('pp-title').value = pp.title;
+        document.getElementById('pp-date').value = pp.date;
+        document.getElementById('pp-start-time').value = pp.startTime;
+        document.getElementById('pp-focus').value = pp.focus;
+        document.getElementById('pp-equipment').value = pp.equipment;
+        document.getElementById('pp-notes').value = pp.notes;
+
+        const totalMin = pp.blocks.reduce((sum, b) => sum + (Number(b.duration) || 0), 0);
+        document.getElementById('pp-total-time').textContent = `Total: ${totalMin} min`;
+
+        const startMin = parseTimeToMinutes(pp.startTime);
+        const rangeEl = document.getElementById('pp-clock-range');
+        if (startMin != null) {
+          rangeEl.classList.remove('hidden');
+          rangeEl.textContent = `${formatClock(startMin)} – ${formatClock(startMin + totalMin)}`;
+        } else {
+          rangeEl.classList.add('hidden');
+        }
+
+        const list = document.getElementById('pp-blocks-list');
+        list.innerHTML = '';
+        let runningMin = startMin;
+
+        pp.blocks.forEach((blk, idx) => {
+          const clockText = runningMin != null ? `${formatClock(runningMin)} – ${formatClock(runningMin + (Number(blk.duration) || 0))}` : '';
+          if (runningMin != null) runningMin += (Number(blk.duration) || 0);
+
+          const card = document.createElement('div');
+          card.className = 'rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center gap-2 flex-wrap';
+
+          const badge = document.createElement('span');
+          badge.className = 'px-2 py-0.5 rounded-md bg-[#0b3d2e] text-[#f2c230] text-xs font-extrabold';
+          badge.textContent = `#${idx + 1}`;
+          topRow.appendChild(badge);
+
+          const durInput = document.createElement('input');
+          durInput.type = 'number';
+          durInput.min = '0';
+          durInput.value = blk.duration;
+          durInput.className = 'w-16 h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-center';
+          durInput.onchange = () => {
+            pushUndo();
+            blk.duration = Math.max(0, Number(durInput.value) || 0);
+            saveState();
+            renderPracticePlan();
+          };
+          topRow.appendChild(durInput);
+
+          const minLbl = document.createElement('span');
+          minLbl.className = 'text-xs font-semibold text-slate-500';
+          minLbl.textContent = 'min';
+          topRow.appendChild(minLbl);
+
+          if (clockText) {
+            const clk = document.createElement('span');
+            clk.className = 'px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold';
+            clk.textContent = clockText;
+            topRow.appendChild(clk);
+          }
+
+          const spacer = document.createElement('div');
+          spacer.className = 'flex-1';
+          topRow.appendChild(spacer);
+
+          const linkSel = document.createElement('select');
+          linkSel.className = 'h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold';
+          [
+            ['all', 'All / Team'],
+            ['stations4', '4 Stations'],
+            ['halfField', 'Half Field'],
+            ['fullField', 'Full Field']
+          ].forEach(([v, lbl]) => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = lbl;
+            if (blk.link === v) opt.selected = true;
+            linkSel.appendChild(opt);
+          });
+          linkSel.onchange = () => { blk.link = linkSel.value; saveState(); };
+          topRow.appendChild(linkSel);
+
+          const jumpBtn = document.createElement('button');
+          jumpBtn.textContent = '↗';
+          jumpBtn.title = 'Open linked board';
+          jumpBtn.className = 'h-7 w-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-black cursor-pointer';
+          jumpBtn.onclick = () => {
+            if (['stations4', 'halfField', 'fullField'].includes(blk.link)) {
+              state.layout = blk.link;
+              saveState();
+              render();
+            }
+          };
+          topRow.appendChild(jumpBtn);
+
+          const makeActionBtn = (txt, title, fn, danger = false) => {
+            const b = document.createElement('button');
+            b.textContent = txt;
+            b.title = title;
+            b.className = danger
+              ? 'h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer'
+              : 'h-7 px-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold cursor-pointer';
+            b.onclick = fn;
+            return b;
+          };
+
+          topRow.appendChild(makeActionBtn('↑', 'Move Up', () => {
+            if (idx === 0) return;
+            pushUndo();
+            [pp.blocks[idx - 1], pp.blocks[idx]] = [pp.blocks[idx], pp.blocks[idx - 1]];
+            saveState(); renderPracticePlan();
+          }));
+          topRow.appendChild(makeActionBtn('↓', 'Move Down', () => {
+            if (idx === pp.blocks.length - 1) return;
+            pushUndo();
+            [pp.blocks[idx], pp.blocks[idx + 1]] = [pp.blocks[idx + 1], pp.blocks[idx]];
+            saveState(); renderPracticePlan();
+          }));
+          topRow.appendChild(makeActionBtn('Copy', 'Duplicate', () => {
+            pushUndo();
+            const dup = clone(blk); dup.id = uid('blk');
+            pp.blocks.splice(idx + 1, 0, dup);
+            saveState(); renderPracticePlan();
+          }));
+          topRow.appendChild(makeActionBtn('✕', 'Delete', () => {
+            pushUndo();
+            pp.blocks.splice(idx, 1);
+            saveState(); renderPracticePlan();
+          }, true));
+
+          card.appendChild(topRow);
+
+          const titleIn = document.createElement('input');
+          titleIn.type = 'text';
+          titleIn.value = blk.title;
+          titleIn.placeholder = 'Drill / Segment Title';
+          titleIn.className = 'w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600';
+          titleIn.oninput = () => { blk.title = titleIn.value; saveState(); };
+          card.appendChild(titleIn);
+
+          const detailsTa = document.createElement('textarea');
+          detailsTa.rows = 2;
+          detailsTa.value = blk.details;
+          detailsTa.placeholder = 'Key details, coaching cues, station setup...';
+          detailsTa.className = 'w-full p-2.5 rounded-lg border border-slate-300 bg-white text-xs leading-relaxed text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y';
+          detailsTa.oninput = () => { blk.details = detailsTa.value; saveState(); };
+          card.appendChild(detailsTa);
+
+          list.appendChild(card);
+        });
+      }
+
+      /* ======================== SVG BOARD RENDERING ======================== */
+      function buildSquigglePath(x1, y1, cx, cy, x2, y2) {
+        const samples = 44;
+        const amp = 7;
+        const freq = 6.5;
+        let d = '';
+        for (let i = 0; i <= samples; i++) {
+          const t = i / samples;
+          const inv = 1 - t;
+          const px = inv * inv * x1 + 2 * inv * t * cx + t * t * x2;
+          const py = inv * inv * y1 + 2 * inv * t * cy + t * t * y2;
+          // Tangent vector
+          const tx = 2 * inv * (cx - x1) + 2 * t * (x2 - cx);
+          const ty = 2 * inv * (cy - y1) + 2 * t * (y2 - cy);
+          const len = Math.hypot(tx, ty) || 1;
+          const nx = -ty / len;
+          const ny = tx / len;
+          // Taper smoothly to 0 at start & end
+          const taper = Math.sin(Math.PI * t);
+          const off = Math.sin(t * Math.PI * 2 * freq) * amp * taper;
+          const sx = px + nx * off;
+          const sy = py + ny * off;
+          d += (i === 0 ? `M ${sx.toFixed(1)} ${sy.toFixed(1)}` : ` L ${sx.toFixed(1)} ${sy.toFixed(1)}`);
+        }
+        return d;
+      }
+
+      function renderLegend(svg, theme, yTop) {
+        const g = svgEl('g');
+        g.appendChild(svgEl('rect', {
+          x: 32, y: yTop, width: 936, height: 50, rx: 10,
+          fill: theme.legendBg, stroke: theme.legendBorder, 'stroke-width': 1.5
+        }));
+
+        const entries = [
+          { kind: 'circle', fill: '#0b3d2e', stroke: '#f2c230', txt: 'O', label: 'Jr Lions', x: 56 },
+          { kind: 'circle', fill: '#b91c1c', stroke: '#ffffff', txt: 'D', label: 'Opponent', x: 146 },
+          { kind: 'circle', fill: '#f2c230', stroke: '#0b3d2e', txt: 'G', label: 'Goalie', x: 244 },
+          { kind: 'circle', fill: '#1e293b', stroke: '#ffffff', txt: 'C', label: 'Coach', x: 322 },
+          { kind: 'cone',   label: 'Cone', x: 398 },
+          { kind: 'ball',   label: 'Ball', x: 468 },
+          { kind: 'balls',  label: 'Balls', x: 534 },
+          { kind: 'line',   dash: '6,4', color: theme.arrowPass, label: 'Pass', x: 608 },
+          { kind: 'line',   dash: '',    color: theme.arrowDark, label: 'Move', x: 682 },
+          { kind: 'line',   dash: '',    color: theme.arrowShot, label: 'Shot', x: 758 },
+          { kind: 'pick',   color: theme.arrowDark, label: 'Pick', x: 834 },
+          { kind: 'hasball', label: 'Has Ball', x: 904 }
+        ];
+
+        entries.forEach(en => {
+          const cy = yTop + 25;
+          if (en.kind === 'circle') {
+            g.appendChild(svgEl('circle', { cx: en.x, cy, r: 10, fill: en.fill, stroke: en.stroke, 'stroke-width': 1.6 }));
+            const tx = svgEl('text', { x: en.x, y: cy + 3.5, fill: en.stroke, 'font-size': 9.5, 'font-weight': '800', 'text-anchor': 'middle' });
+            tx.textContent = en.txt;
+            g.appendChild(tx);
+            const lbl = svgEl('text', { x: en.x + 15, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'cone') {
+            g.appendChild(svgEl('polygon', { points: `${en.x},${cy - 8} ${en.x - 8},${cy + 7} ${en.x + 8},${cy + 7}`, fill: '#f97316', stroke: '#9a3412', 'stroke-width': 1.3 }));
+            const lbl = svgEl('text', { x: en.x + 13, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'ball') {
+            g.appendChild(svgEl('circle', { cx: en.x, cy, r: 5.5, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 1.2 }));
+            const lbl = svgEl('text', { x: en.x + 11, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'balls') {
+            [[-4, 3], [4, 3], [0, -4]].forEach(([dx, dy]) => {
+              g.appendChild(svgEl('circle', { cx: en.x + dx, cy: cy + dy, r: 3.5, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 1 }));
+            });
+            const lbl = svgEl('text', { x: en.x + 12, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'line') {
+            const l = svgEl('line', { x1: en.x - 10, y1: cy, x2: en.x + 14, y2: cy, stroke: en.color, 'stroke-width': 2.2 });
+            if (en.dash) l.setAttribute('stroke-dasharray', en.dash);
+            g.appendChild(l);
+            g.appendChild(svgEl('polygon', { points: `${en.x + 18},${cy} ${en.x + 11},${cy - 4} ${en.x + 11},${cy + 4}`, fill: en.color }));
+            const lbl = svgEl('text', { x: en.x + 22, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'pick') {
+            g.appendChild(svgEl('line', { x1: en.x - 10, y1: cy, x2: en.x + 12, y2: cy, stroke: en.color, 'stroke-width': 2.2 }));
+            g.appendChild(svgEl('line', { x1: en.x + 12, y1: cy - 7, x2: en.x + 12, y2: cy + 7, stroke: en.color, 'stroke-width': 2.8 }));
+            const lbl = svgEl('text', { x: en.x + 18, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          } else if (en.kind === 'hasball') {
+            g.appendChild(svgEl('circle', { cx: en.x, cy, r: 9, fill: '#0b3d2e', stroke: '#f2c230', 'stroke-width': 1.4 }));
+            g.appendChild(svgEl('circle', { cx: en.x + 7, cy: cy - 7, r: 4, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 1 }));
+            const lbl = svgEl('text', { x: en.x + 14, y: cy + 4, fill: theme.legendText, 'font-size': 11, 'font-weight': '700' });
+            lbl.textContent = en.label;
+            g.appendChild(lbl);
+          }
+        });
+
+        svg.appendChild(g);
+      }
+
+      function renderArrow(layer, ar, theme, isSelected) {
+        const g = svgEl('g', { 'data-arrow-id': ar.id, style: 'cursor:move' });
+        const cx = ar.cx != null ? ar.cx : (ar.x1 + ar.x2) / 2;
+        const cy = ar.cy != null ? ar.cy : (ar.y1 + ar.y2) / 2;
+        const strokeColor = ar.type === 'pass' ? theme.arrowPass : ar.type === 'shot' ? theme.arrowShot : theme.arrowDark;
+        const strokeW = isSelected ? 3.2 : 2.2;
+
+        // Invisible wide hit path
+        const quadD = `M ${ar.x1} ${ar.y1} Q ${cx} ${cy} ${ar.x2} ${ar.y2}`;
+        g.appendChild(svgEl('path', { d: quadD, fill: 'none', stroke: 'transparent', 'stroke-width': 18 }));
+
+        // Main visible path
+        const visibleD = (ar.type === 'move' && ar.dodge)
+          ? buildSquigglePath(ar.x1, ar.y1, cx, cy, ar.x2, ar.y2)
+          : quadD;
+        const p = svgEl('path', {
+          d: visibleD, fill: 'none', stroke: strokeColor,
+          'stroke-width': strokeW, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+        });
+        if (ar.type === 'pass') p.setAttribute('stroke-dasharray', '9,6');
+        g.appendChild(p);
+
+        // End angle
+        const ang = Math.atan2(ar.y2 - cy, ar.x2 - cx);
+        if (ar.type === 'pick') {
+          const px = Math.cos(ang + Math.PI / 2) * 10;
+          const py = Math.sin(ang + Math.PI / 2) * 10;
+          g.appendChild(svgEl('line', {
+            x1: ar.x2 - px, y1: ar.y2 - py, x2: ar.x2 + px, y2: ar.y2 + py,
+            stroke: strokeColor, 'stroke-width': strokeW + 1.2, 'stroke-linecap': 'round'
+          }));
+        } else {
+          const headLen = 11;
+          const a1 = ang - Math.PI / 6;
+          const a2 = ang + Math.PI / 6;
+          g.appendChild(svgEl('polygon', {
+            points: `${ar.x2},${ar.y2} ${ar.x2 - headLen * Math.cos(a1)},${ar.y2 - headLen * Math.sin(a1)} ${ar.x2 - headLen * Math.cos(a2)},${ar.y2 - headLen * Math.sin(a2)}`,
+            fill: strokeColor
+          }));
+          if (ar.type === 'shot') {
+            const ox = Math.cos(ang) * -10;
+            const oy = Math.sin(ang) * -10;
+            g.appendChild(svgEl('polygon', {
+              points: `${ar.x2 + ox},${ar.y2 + oy} ${ar.x2 + ox - headLen * Math.cos(a1)},${ar.y2 + oy - headLen * Math.sin(a1)} ${ar.x2 + ox - headLen * Math.cos(a2)},${ar.y2 + oy - headLen * Math.sin(a2)}`,
+              fill: strokeColor
+            }));
+          }
+        }
+
+        // Step number badge
+        if (ar.step) {
+          const mx = 0.25 * ar.x1 + 0.5 * cx + 0.25 * ar.x2;
+          const my = 0.25 * ar.y1 + 0.5 * cy + 0.25 * ar.y2;
+          g.appendChild(svgEl('circle', { cx: mx, cy: my, r: 10, fill: '#f2c230', stroke: '#0b3d2e', 'stroke-width': 1.5 }));
+          const st = svgEl('text', { x: mx, y: my + 3.5, fill: '#0b3d2e', 'font-size': 10.5, 'font-weight': '900', 'text-anchor': 'middle' });
+          st.textContent = String(ar.step);
+          g.appendChild(st);
+        }
+
+        // Drag handles when selected
+        if (isSelected) {
+          const handle = (hx, hy, kind, fill) => {
+            const h = svgEl('circle', {
+              cx: hx, cy: hy, r: 7, fill, stroke: '#ffffff', 'stroke-width': 2,
+              'data-handle': kind, 'data-arrow-id': ar.id, style: 'cursor:grab'
+            });
+            g.appendChild(h);
+          };
+          handle(ar.x1, ar.y1, 'arrow-start', '#0ea5e9');
+          handle(cx, cy, 'arrow-mid', '#f59e0b');
+          handle(ar.x2, ar.y2, 'arrow-end', '#10b981');
+        }
+
+        layer.appendChild(g);
+      }
+
+      function renderItem(layer, it, layoutKey, theme, isSelected) {
+        const g = svgEl('g', {
+          transform: `translate(${it.x}, ${it.y})`,
+          'data-item-id': it.id,
+          style: 'cursor:grab'
+        });
+
+        if (it.type === 'goal') {
+          const isSt4 = layoutKey === 'stations4';
+          const creaseR = isSt4 ? 34 : (layoutKey === 'halfField' ? 40 : 32);
+          const goalScale = isSt4 ? 0.68 : (layoutKey === 'halfField' ? 0.85 : 0.68);
+          if (state.showCreases) {
+            g.appendChild(svgEl('circle', {
+              cx: 0, cy: 0, r: creaseR,
+              fill: theme.creaseFill, stroke: theme.line, 'stroke-width': 2
+            }));
+          }
+          const gg = svgEl('g', { transform: `rotate(${it.rot || 0}) scale(${goalScale})` });
+          gg.appendChild(svgEl('polygon', {
+            points: '-22,6 22,6 0,-22',
+            fill: 'rgba(255,255,255,0.28)', stroke: theme.line, 'stroke-width': 2.6, 'stroke-linejoin': 'round'
+          }));
+          // Subtle net mesh lines
+          gg.appendChild(svgEl('line', { x1: -11, y1: -8, x2: 11, y2: -8, stroke: theme.line, 'stroke-width': 1, opacity: 0.35 }));
+          gg.appendChild(svgEl('line', { x1: 0, y1: 6, x2: 0, y2: -22, stroke: theme.line, 'stroke-width': 1, opacity: 0.35 }));
+          // Goal line / front pipe
+          gg.appendChild(svgEl('line', { x1: -23, y1: 6, x2: 23, y2: 6, stroke: '#dc2626', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+          g.appendChild(gg);
+
+          if (isSelected) {
+            g.appendChild(svgEl('circle', { cx: 0, cy: 0, r: isSt4 ? 42 : creaseR + 6, fill: 'none', stroke: '#3b82f6', 'stroke-width': 2.5, 'stroke-dasharray': '5,4' }));
+          }
+        } else if (['offense', 'defense', 'goalie', 'coach'].includes(it.type)) {
+          const sc = 0.58;
+          const styles = {
+            offense: { fill: '#0b3d2e', stroke: '#f2c230', txt: '#f2c230', def: 'O' },
+            defense: { fill: '#b91c1c', stroke: '#ffffff', txt: '#ffffff', def: 'D' },
+            goalie:  { fill: '#f2c230', stroke: '#0b3d2e', txt: '#0b3d2e', def: 'G' },
+            coach:   { fill: '#1e293b', stroke: '#ffffff', txt: '#ffffff', def: 'C' }
+          };
+          const st = styles[it.type];
+          const label = String(it.label || st.def);
+          const fontSize = label.length >= 3 ? 13 : label.length === 2 ? 16 : 20;
+          const ig = svgEl('g', { transform: `scale(${sc})` });
+          if (isSelected) {
+            ig.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 30, fill: 'none', stroke: '#3b82f6', 'stroke-width': 5 }));
+          }
+          ig.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 23, fill: st.fill, stroke: st.stroke, 'stroke-width': 3 }));
+          const tx = svgEl('text', {
+            x: 0, y: fontSize * 0.35, fill: st.txt,
+            'font-size': fontSize, 'font-weight': '900', 'text-anchor': 'middle'
+          });
+          tx.textContent = label;
+          ig.appendChild(tx);
+          if (it.hasBall) {
+            ig.appendChild(svgEl('circle', { cx: 18, cy: -18, r: 9, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 2.2 }));
+          }
+          g.appendChild(ig);
+        } else if (it.type === 'cone') {
+          const cObj = CONE_COLORS.find(c => c.id === it.color) || CONE_COLORS[0];
+          const cg = svgEl('g', { transform: 'scale(0.75)' });
+          if (isSelected) {
+            cg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 24, fill: 'none', stroke: '#3b82f6', 'stroke-width': 4 }));
+          }
+          cg.appendChild(svgEl('polygon', {
+            points: '0,-16 -15,12 15,12',
+            fill: cObj.fill, stroke: cObj.stroke, 'stroke-width': 2.5, 'stroke-linejoin': 'round'
+          }));
+          g.appendChild(cg);
+        } else if (it.type === 'ball') {
+          if (isSelected) {
+            g.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 12, fill: 'none', stroke: '#3b82f6', 'stroke-width': 2.5 }));
+          }
+          g.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 7, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 1.8 }));
+        } else if (it.type === 'balls') {
+          const bg = svgEl('g', { transform: 'scale(0.75)' });
+          if (isSelected) {
+            bg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 24, fill: 'none', stroke: '#3b82f6', 'stroke-width': 4 }));
+          }
+          [[-8, 6], [8, 6], [0, -7]].forEach(([dx, dy]) => {
+            bg.appendChild(svgEl('circle', { cx: dx, cy: dy, r: 7, fill: '#f97316', stroke: '#0f172a', 'stroke-width': 2 }));
+          });
+          g.appendChild(bg);
+        } else if (it.type === 'note') {
+          const fs = Number(it.fontSize) || 16;
+          const txt = String(it.text || 'Note');
+          const lines = txt.split('\n');
+          const maxLen = Math.max(...lines.map(l => l.length), 4);
+          const boxW = Math.max(80, maxLen * fs * 0.58 + 20);
+          const boxH = lines.length * (fs * 1.28) + 14;
+          g.appendChild(svgEl('rect', {
+            x: -boxW / 2, y: -boxH / 2, width: boxW, height: boxH, rx: 8,
+            fill: '#fef9c3', stroke: isSelected ? '#3b82f6' : '#eab308', 'stroke-width': isSelected ? 2.8 : 1.5
+          }));
+          lines.forEach((line, idx) => {
+            const t = svgEl('text', {
+              x: 0,
+              y: -boxH / 2 + 10 + fs * 0.9 + idx * (fs * 1.25),
+              fill: '#0f172a', 'font-size': fs, 'font-weight': '700', 'text-anchor': 'middle'
+            });
+            t.textContent = line;
+            g.appendChild(t);
+          });
+        }
+
+        layer.appendChild(g);
+      }
+
+      function renderBoardToSvg(svg, layoutKey, themeKey, interactive = true) {
+        const board = state.boards[layoutKey];
+        const theme = THEMES[themeKey] || THEMES.whiteboard;
+        const dims = LAYOUT_DIMS[layoutKey];
+        const fTop = dims.fieldTop;
+        const fH = dims.fieldBottom - dims.fieldTop;
+
+        svg.innerHTML = '';
+        svg.setAttribute('viewBox', `0 0 ${dims.viewW} ${dims.viewH}`);
+        svg.setAttribute('width', '900');
+        svg.setAttribute('height', String(Math.round(900 * dims.viewH / dims.viewW)));
+
+        // Background
+        svg.appendChild(svgEl('rect', { x: 0, y: 0, width: dims.viewW, height: dims.viewH, fill: theme.pageBg }));
+
+        // Banner
+        const banner = svgEl('g', { 'data-edit-banner': 'true', style: interactive ? 'cursor:pointer' : '' });
+        banner.appendChild(svgEl('rect', { x: 32, y: 24, width: 936, height: 84, rx: 14, fill: theme.bannerBg }));
+        banner.appendChild(svgEl('rect', { x: 48, y: 40, width: 52, height: 52, rx: 10, fill: '#f2c230', stroke: '#ffffff', 'stroke-width': 1.5 }));
+        const crestTxt = svgEl('text', { x: 74, y: 74, fill: '#0b3d2e', 'font-size': 22, 'font-weight': '900', 'text-anchor': 'middle' });
+        crestTxt.textContent = 'JL';
+        banner.appendChild(crestTxt);
+
+        const titleEl = svgEl('text', { x: 118, y: 63, fill: theme.bannerText, 'font-size': 24, 'font-weight': '900' });
+        titleEl.textContent = board.title;
+        banner.appendChild(titleEl);
+
+        const subEl = svgEl('text', { x: 118, y: 88, fill: theme.bannerSub, 'font-size': 13, 'font-weight': '600' });
+        subEl.textContent = board.subtitle;
+        banner.appendChild(subEl);
+        svg.appendChild(banner);
+
+        // Legend
+        renderLegend(svg, theme, 120);
+
+        // Field markings layer
+        const fieldG = svgEl('g');
+        if (layoutKey === 'stations4') {
+          fieldG.appendChild(svgEl('rect', { x: 32, y: fTop, width: 936, height: fH, fill: theme.fieldBg, stroke: theme.line, 'stroke-width': 3 }));
+          fieldG.appendChild(svgEl('line', { x1: 500, y1: fTop, x2: 500, y2: dims.fieldBottom, stroke: theme.line, 'stroke-width': 2.5 }));
+          fieldG.appendChild(svgEl('line', { x1: 32, y1: fTop + fH / 2, x2: 968, y2: fTop + fH / 2, stroke: theme.line, 'stroke-width': 2.5 }));
+
+          const stLabels = board.stationLabels || DEFAULT_STATION_LABELS;
+          const addStLbl = (idx, x, y, text, anchor) => {
+            const t = svgEl('text', {
+              x, y, fill: theme.labelFill, 'font-size': 17, 'font-weight': '800',
+              'text-anchor': anchor, 'letter-spacing': 1,
+              'data-edit-station': String(idx), style: interactive ? 'cursor:pointer' : ''
+            });
+            const tip = svgEl('title');
+            tip.textContent = 'Double-click to edit station label';
+            t.textContent = text;
+            t.appendChild(tip);
+            fieldG.appendChild(t);
+          };
+          addStLbl(0, 266, fTop - 8, stLabels[0], 'middle');
+          addStLbl(1, 734, fTop - 8, stLabels[1], 'middle');
+          addStLbl(2, 266, dims.fieldBottom + 22, stLabels[2], 'middle');
+          addStLbl(3, 734, dims.fieldBottom + 22, stLabels[3], 'middle');
+        } else if (layoutKey === 'halfField') {
+          const fw = 936, fx = 500 - fw / 2;
+          const pxPerYd = fw / 60;
+          fieldG.appendChild(svgEl('rect', { x: fx, y: fTop, width: fw, height: fH, fill: theme.fieldBg, stroke: theme.line, 'stroke-width': 3 }));
+          const restY = fTop + 35 * (fH / 55);
+          const alleyX = 10 * pxPerYd; // 10 yd from each sideline → 40-yd wide box
+          fieldG.appendChild(svgEl('line', { x1: fx, y1: restY, x2: fx + fw, y2: restY, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + alleyX, y1: fTop, x2: fx + alleyX, y2: restY, stroke: theme.line, 'stroke-width': 2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + fw - alleyX, y1: fTop, x2: fx + fw - alleyX, y2: restY, stroke: theme.line, 'stroke-width': 2 }));
+          // Wing lines along midfield (10 yd from each sideline, extending 10 yd into half)
+          const midY = dims.fieldBottom;
+          const wingLen = 10 * (fH / 55);
+          fieldG.appendChild(svgEl('line', { x1: fx + alleyX, y1: midY - wingLen, x2: fx + alleyX, y2: midY, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + fw - alleyX, y1: midY - wingLen, x2: fx + fw - alleyX, y2: midY, stroke: theme.line, 'stroke-width': 2.2 }));
+          // Midfield center X tick
+          fieldG.appendChild(svgEl('line', { x1: 493, y1: midY - 7, x2: 507, y2: midY + 7, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: 507, y1: midY - 7, x2: 493, y2: midY + 7, stroke: theme.line, 'stroke-width': 2.2 }));
+        } else {
+          const fw = 568, fx = 500 - fw / 2;
+          const pxPerYd = fw / 60;
+          fieldG.appendChild(svgEl('rect', { x: fx, y: fTop, width: fw, height: fH, fill: theme.fieldBg, stroke: theme.line, 'stroke-width': 3 }));
+          const midY = fTop + fH / 2;
+          const restOffset = 35 * (fH / 110);
+          const alleyOffset = 10 * pxPerYd; // 10 yd from each sideline → 40-yd wide box
+          const wingLen = 10 * (fH / 110);
+          fieldG.appendChild(svgEl('line', { x1: fx, y1: midY, x2: fx + fw, y2: midY, stroke: theme.line, 'stroke-width': 2.5 }));
+          // Midfield X
+          fieldG.appendChild(svgEl('line', { x1: 493, y1: midY - 7, x2: 507, y2: midY + 7, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: 507, y1: midY - 7, x2: 493, y2: midY + 7, stroke: theme.line, 'stroke-width': 2.2 }));
+          // Restraining lines & alleys
+          fieldG.appendChild(svgEl('line', { x1: fx, y1: fTop + restOffset, x2: fx + fw, y2: fTop + restOffset, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx, y1: dims.fieldBottom - restOffset, x2: fx + fw, y2: dims.fieldBottom - restOffset, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + alleyOffset, y1: fTop, x2: fx + alleyOffset, y2: fTop + restOffset, stroke: theme.line, 'stroke-width': 2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + fw - alleyOffset, y1: fTop, x2: fx + fw - alleyOffset, y2: fTop + restOffset, stroke: theme.line, 'stroke-width': 2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + alleyOffset, y1: dims.fieldBottom - restOffset, x2: fx + alleyOffset, y2: dims.fieldBottom, stroke: theme.line, 'stroke-width': 2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + fw - alleyOffset, y1: dims.fieldBottom - restOffset, x2: fx + fw - alleyOffset, y2: dims.fieldBottom, stroke: theme.line, 'stroke-width': 2 }));
+          // Wing lines (±10 yd from midfield)
+          fieldG.appendChild(svgEl('line', { x1: fx + alleyOffset, y1: midY - wingLen, x2: fx + alleyOffset, y2: midY + wingLen, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx + fw - alleyOffset, y1: midY - wingLen, x2: fx + fw - alleyOffset, y2: midY + wingLen, stroke: theme.line, 'stroke-width': 2.2 }));
+          // Substitution box ticks on left sideline (±10 yd from midfield)
+          fieldG.appendChild(svgEl('line', { x1: fx - 12, y1: midY - wingLen, x2: fx, y2: midY - wingLen, stroke: theme.line, 'stroke-width': 2.2 }));
+          fieldG.appendChild(svgEl('line', { x1: fx - 12, y1: midY + wingLen, x2: fx, y2: midY + wingLen, stroke: theme.line, 'stroke-width': 2.2 }));
+        }
+        svg.appendChild(fieldG);
+
+        // Snap grid dots (clipped inside the active field box)
+        const gridMinX = layoutKey === 'fullField' ? 216 : dims.fieldLeft;
+        const gridMaxX = layoutKey === 'fullField' ? 784 : dims.fieldRight;
+        const gridG = svgEl('g', { 'pointer-events': 'none' });
+        for (let gx = GRID_ORIGIN_X; gx <= dims.fieldRight; gx += GRID_STEP) {
+          if (gx < gridMinX || gx > gridMaxX) continue;
+          for (let gy = GRID_ORIGIN_Y; gy <= dims.fieldBottom; gy += GRID_STEP) {
+            gridG.appendChild(svgEl('circle', { cx: gx, cy: gy, r: 1.0, fill: theme.dot }));
+          }
+        }
+        svg.appendChild(gridG);
+
+        // Arrows layer
+        const arrowLayer = svgEl('g', { id: interactive ? 'arrow-layer' : '' });
+        board.arrows.forEach(ar => renderArrow(arrowLayer, ar, theme, interactive && selectedArrowId === ar.id));
+        svg.appendChild(arrowLayer);
+
+        // Items layer (goals first, then others, then single balls always on top)
+        const itemLayer = svgEl('g', { id: interactive ? 'item-layer' : '' });
+        const ballTopLayer = svgEl('g', { id: interactive ? 'ball-top-layer' : '' });
+
+        board.items.filter(i => i.type === 'goal').forEach(it =>
+          renderItem(itemLayer, it, layoutKey, theme, interactive && selectedItemIds.has(it.id)));
+        board.items.filter(i => i.type !== 'goal' && i.type !== 'ball').forEach(it =>
+          renderItem(itemLayer, it, layoutKey, theme, interactive && selectedItemIds.has(it.id)));
+        board.items.filter(i => i.type === 'ball').forEach(it =>
+          renderItem(ballTopLayer, it, layoutKey, theme, interactive && selectedItemIds.has(it.id)));
+
+        svg.appendChild(itemLayer);
+        svg.appendChild(ballTopLayer);
+
+        if (interactive) {
+          svg.appendChild(svgEl('rect', {
+            id: 'box-select-rect', x: 0, y: 0, width: 0, height: 0,
+            fill: 'rgba(59,130,246,0.14)', stroke: '#2563eb', 'stroke-width': 1.5, 'stroke-dasharray': '4,3',
+            visibility: 'hidden', 'pointer-events': 'none'
+          }));
+        }
+      }
+
+      /* ======================== FLOATING CONTEXT PILL ======================== */
+      function svgPointToScreen(svg, sx, sy) {
+        const pt = svg.createSVGPoint();
+        pt.x = sx; pt.y = sy;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return { x: window.innerWidth / 2, y: 140 };
+        const res = pt.matrixTransform(ctm);
+        return { x: res.x, y: res.y };
+      }
+
+      function renderContextPill() {
+        const pill = document.getElementById('context-pill');
+        if (state.layout === 'practicePlan') {
+          pill.classList.add('hidden');
+          return;
+        }
+        const board = getCurrentBoard();
+        const svg = document.getElementById('board-svg');
+        pill.innerHTML = '';
+
+        const mkBtn = (label, fn, cls = 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600') => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          b.className = `h-7 px-2 rounded-lg text-[11px] font-bold border whitespace-nowrap cursor-pointer ${cls}`;
+          b.onclick = e => { e.stopPropagation(); fn(); };
+          return b;
+        };
+
+        let anchorX = null, anchorTopY = null, anchorBotY = null;
+
+        if (selectedArrowId) {
+          const ar = board.arrows.find(a => a.id === selectedArrowId);
+          if (!ar) { pill.classList.add('hidden'); return; }
+          const cx = ar.cx != null ? ar.cx : (ar.x1 + ar.x2) / 2;
+          const cy = ar.cy != null ? ar.cy : (ar.y1 + ar.y2) / 2;
+          const minY = Math.min(ar.y1, cy, ar.y2);
+          const maxY = Math.max(ar.y1, cy, ar.y2);
+          const midX = (ar.x1 + cx + ar.x2) / 3;
+          const topSc = svgPointToScreen(svg, midX, minY);
+          const botSc = svgPointToScreen(svg, midX, maxY);
+          anchorX = topSc.x; anchorTopY = topSc.y - 34; anchorBotY = botSc.y + 26;
+
+          // Step # dropdown
+          const stepSel = document.createElement('select');
+          stepSel.className = 'h-7 px-1.5 rounded-lg bg-slate-800 text-white border border-slate-600 text-[11px] font-bold';
+          [['', 'Step: —'], ...[1,2,3,4,5,6,7,8,9].map(n => [String(n), `#${n}`])].forEach(([v, l]) => {
+            const o = document.createElement('option'); o.value = v; o.textContent = l;
+            if (String(ar.step || '') === v) o.selected = true;
+            stepSel.appendChild(o);
+          });
+          stepSel.onchange = () => { pushUndo(); ar.step = stepSel.value ? Number(stepSel.value) : null; saveState(); render(); };
+          pill.appendChild(stepSel);
+
+          // Arrow type switcher
+          [['pass', 'Pass'], ['move', 'Move'], ['shot', 'Shot'], ['pick', 'Pick']].forEach(([t, l]) => {
+            pill.appendChild(mkBtn(l, () => { pushUndo(); ar.type = t; if (t !== 'move') ar.dodge = false; saveState(); render(); },
+              ar.type === t ? 'bg-[#f2c230] text-[#0b3d2e] border-amber-300' : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'));
+          });
+
+          // Dodge ~ squiggle toggle for Move arrows
+          if (ar.type === 'move') {
+            pill.appendChild(mkBtn('Dodge ~', () => { pushUndo(); ar.dodge = !ar.dodge; saveState(); render(); },
+              ar.dodge ? 'bg-emerald-500 text-slate-950 border-emerald-300' : 'bg-slate-800 hover:bg-slate-700 text-emerald-200 border-slate-600'));
+          }
+
+          pill.appendChild(mkBtn('Straighten', () => {
+            pushUndo(); ar.cx = (ar.x1 + ar.x2) / 2; ar.cy = (ar.y1 + ar.y2) / 2; saveState(); render();
+          }));
+          pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+          pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+        } else if (selectedItemIds.size === 1) {
+          const it = board.items.find(i => selectedItemIds.has(i.id));
+          if (!it) { pill.classList.add('hidden'); return; }
+          const sc = svgPointToScreen(svg, it.x, it.y);
+          anchorX = sc.x; anchorTopY = sc.y - 26; anchorBotY = sc.y + 30;
+
+          if (it.type === 'goal') {
+            if (state.goalsLocked) {
+              const span = document.createElement('span');
+              span.className = 'text-[11px] font-bold text-amber-300 px-1';
+              span.textContent = 'Goal locked (toggle in top bar)';
+              pill.appendChild(span);
+            } else {
+              pill.appendChild(mkBtn('Rotate 90°', () => { pushUndo(); it.rot = ((it.rot || 0) + 90) % 360; saveState(); render(); }));
+              pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+              pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+            }
+          } else if (it.type === 'cone') {
+            CONE_COLORS.forEach(c => {
+              const sw = document.createElement('button');
+              sw.title = c.label;
+              sw.className = `w-5 h-5 rounded-full border-2 cursor-pointer ${(it.color || 'orange') === c.id ? 'border-white scale-110' : 'border-slate-500'}`;
+              sw.style.background = c.fill;
+              sw.onclick = e => { e.stopPropagation(); pushUndo(); it.color = c.id; saveState(); render(); };
+              pill.appendChild(sw);
+            });
+            pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+            pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+          } else if (['offense', 'defense', 'goalie', 'coach'].includes(it.type)) {
+            // Quick position dropdown for Jr Lions & Opponent
+            if (it.type === 'offense' || it.type === 'defense') {
+              const posSel = document.createElement('select');
+              posSel.className = 'h-7 px-1.5 rounded-lg bg-slate-800 text-white border border-slate-600 text-[11px] font-bold';
+              const opts = it.type === 'offense' ? JR_LIONS_POSITIONS : OPPONENT_POSITIONS;
+              const cur = it.label || (it.type === 'offense' ? 'O' : 'D');
+              opts.forEach(p => {
+                const o = document.createElement('option'); o.value = p; o.textContent = p;
+                if (cur === p) o.selected = true;
+                posSel.appendChild(o);
+              });
+              posSel.onchange = () => { pushUndo(); it.label = posSel.value; saveState(); render(); };
+              pill.appendChild(posSel);
+            }
+            pill.appendChild(mkBtn('Label', () => editSelectedLabel()));
+            pill.appendChild(mkBtn('Ball', () => { pushUndo(); it.hasBall = !it.hasBall; saveState(); render(); },
+              it.hasBall ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-800 hover:bg-slate-700 text-orange-200 border-slate-600'));
+            [['offense', 'O'], ['defense', 'D'], ['goalie', 'G'], ['coach', 'C']].forEach(([r, lbl]) => {
+              pill.appendChild(mkBtn(lbl, () => {
+                pushUndo(); it.type = r; it.label = lbl; saveState(); render();
+              }, it.type === r ? 'bg-[#f2c230] text-[#0b3d2e] border-amber-300' : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'));
+            });
+            pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+            pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+          } else if (it.type === 'note') {
+            pill.appendChild(mkBtn('Edit Note', () => editSelectedLabel()));
+            const fsSel = document.createElement('select');
+            fsSel.className = 'h-7 px-1.5 rounded-lg bg-slate-800 text-white border border-slate-600 text-[11px] font-bold';
+            [12, 14, 16, 18, 22, 26, 32, 40].forEach(sz => {
+              const o = document.createElement('option'); o.value = String(sz); o.textContent = `${sz}px`;
+              if ((Number(it.fontSize) || 16) === sz) o.selected = true;
+              fsSel.appendChild(o);
+            });
+            fsSel.onchange = () => { pushUndo(); it.fontSize = Number(fsSel.value); saveState(); render(); };
+            pill.appendChild(fsSel);
+            pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+            pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+          } else {
+            pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+            pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+          }
+        } else if (selectedItemIds.size > 1) {
+          const items = board.items.filter(i => selectedItemIds.has(i.id));
+          if (!items.length) { pill.classList.add('hidden'); return; }
+          const avgX = items.reduce((s, i) => s + i.x, 0) / items.length;
+          const minY = Math.min(...items.map(i => i.y));
+          const maxY = Math.max(...items.map(i => i.y));
+          const topSc = svgPointToScreen(svg, avgX, minY);
+          const botSc = svgPointToScreen(svg, avgX, maxY);
+          anchorX = topSc.x; anchorTopY = topSc.y - 26; anchorBotY = botSc.y + 30;
+
+          const span = document.createElement('span');
+          span.className = 'text-[11px] font-bold text-slate-200 px-1';
+          span.textContent = `${items.length} selected`;
+          pill.appendChild(span);
+          pill.appendChild(mkBtn('Dup', () => duplicateSelection()));
+          pill.appendChild(mkBtn('Del', () => deleteSelection(), 'bg-rose-700 hover:bg-rose-600 text-white border-rose-500'));
+        } else {
+          pill.classList.add('hidden');
+          return;
+        }
+
+        pill.classList.remove('hidden');
+        const pr = pill.getBoundingClientRect();
+        let left = Math.max(8, Math.min(window.innerWidth - pr.width - 8, anchorX - pr.width / 2));
+        let top = anchorTopY - pr.height;
+        if (top < 105) {
+          top = Math.min(window.innerHeight - pr.height - 10, anchorBotY);
+        }
+        pill.style.left = `${left}px`;
+        pill.style.top = `${top}px`;
+      }
+
+      /* ======================== MAIN RENDER ======================== */
+      function render() {
+        updateControls();
+        if (state.layout === 'practicePlan') {
+          renderPracticePlan();
+        } else {
+          const svg = document.getElementById('board-svg');
+          renderBoardToSvg(svg, state.layout, state.theme, true);
+          applyZoom(zoomPct);
+          renderContextPill();
+        }
+      }
+
+      function applyZoom(pct) {
+        zoomPct = Math.max(40, Math.min(200, Math.round(pct)));
+        const stage = document.getElementById('svg-stage');
+        if (stage) stage.style.transform = `scale(${zoomPct / 100})`;
+        const resetBtn = document.getElementById('btn-zoom-reset');
+        if (resetBtn) resetBtn.textContent = `${zoomPct}%`;
+      }
+
+      /* ======================== SELECTION ACTIONS ======================== */
+      function editSelectedLabel() {
+        if (selectedItemIds.size !== 1) return;
+        const it = getCurrentBoard().items.find(i => selectedItemIds.has(i.id));
+        if (!it) return;
+        if (it.type === 'note') {
+          openEditModal({
+            title: 'Edit Note',
+            label: 'Note Text',
+            value: it.text || '',
+            multiline: true,
+            fontSize: Number(it.fontSize) || 16,
+            onSave: (val, fs) => {
+              pushUndo();
+              it.text = val.trim() || 'Note';
+              it.fontSize = fs || 16;
+              saveState(); render();
+            }
+          });
+        } else if (['offense', 'defense', 'goalie', 'coach'].includes(it.type)) {
+          openEditModal({
+            title: 'Edit Token Label',
+            label: 'Label (1–3 chars)',
+            value: it.label || '',
+            onSave: val => {
+              pushUndo();
+              it.label = val.trim().slice(0, 4) || (it.type === 'offense' ? 'O' : it.type === 'defense' ? 'D' : it.type === 'goalie' ? 'G' : 'C');
+              saveState(); render();
+            }
+          });
+        }
+      }
+
+      function duplicateSelection() {
+        const board = getCurrentBoard();
+        if (selectedArrowId) {
+          const ar = board.arrows.find(a => a.id === selectedArrowId);
+          if (!ar) return;
+          pushUndo();
+          const dup = clone(ar);
+          dup.id = uid('ar');
+          dup.x1 += 26; dup.y1 += 26; dup.x2 += 26; dup.y2 += 26;
+          if (dup.cx != null) dup.cx += 26;
+          if (dup.cy != null) dup.cy += 26;
+          board.arrows.push(dup);
+          selectedArrowId = dup.id;
+          saveState(); render();
+          return;
+        }
+        if (selectedItemIds.size === 0) return;
+        pushUndo();
+        const newIds = new Set();
+        board.items.filter(it => selectedItemIds.has(it.id)).forEach(it => {
+          if (it.type === 'goal' && state.goalsLocked) return;
+          const dup = clone(it);
+          dup.id = uid('it');
+          dup.x += 26; dup.y += 26;
+          delete dup.defaultGoal;
+          board.items.push(dup);
+          newIds.add(dup.id);
+        });
+        selectedItemIds = newIds;
+        saveState(); render();
+      }
+
+      function deleteSelection() {
+        const board = getCurrentBoard();
+        if (selectedArrowId) {
+          pushUndo();
+          board.arrows = board.arrows.filter(a => a.id !== selectedArrowId);
+          selectedArrowId = null;
+          saveState(); render();
+          return;
+        }
+        if (selectedItemIds.size === 0) return;
+        pushUndo();
+        board.items = board.items.filter(it => {
+          if (!selectedItemIds.has(it.id)) return true;
+          if (it.type === 'goal' && state.goalsLocked) return true;
+          return false;
+        });
+        selectedItemIds.clear();
+        saveState(); render();
+      }
+
+      function addItem(type) {
+        if (state.layout === 'practicePlan') return;
+        const board = getCurrentBoard();
+        const dims = LAYOUT_DIMS[state.layout];
+        const cx = 500;
+        const cy = Math.round((dims.fieldTop + dims.fieldBottom) / 2);
+        const offset = (board.items.length % 5) * 26 - 52;
+        const pt = snapPoint(cx + offset, cy);
+        pushUndo();
+        const it = { id: uid('it'), type, x: pt.x, y: pt.y };
+        if (type === 'offense') it.label = 'O';
+        if (type === 'defense') it.label = 'D';
+        if (type === 'goalie') it.label = 'G';
+        if (type === 'coach') it.label = 'C';
+        if (type === 'cone') it.color = 'orange';
+        if (type === 'goal') it.rot = 0;
+        if (type === 'note') { it.text = 'Note'; it.fontSize = 16; }
+        board.items.push(it);
+        selectedArrowId = null;
+        selectedItemIds = new Set([it.id]);
+        activeTool = 'select';
+        saveState(); render();
+      }
+
+      /* ======================== SVG POINTER EVENTS ======================== */
+      function getSvgCoords(svg, clientX, clientY) {
+        const pt = svg.createSVGPoint();
+        pt.x = clientX; pt.y = clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm.inverse());
+        return { x: res.x, y: res.y };
+      }
+
+      function wireEvents() {
+        // Layout & Theme
+        document.getElementById('layout-select').addEventListener('change', e => {
+          state.layout = e.target.value;
+          selectedItemIds.clear();
+          selectedArrowId = null;
+          saveState(); render();
+        });
+        document.getElementById('theme-select').addEventListener('change', e => {
+          state.theme = e.target.value;
+          saveState(); render();
+        });
+
+        // Undo / Redo
+        document.getElementById('btn-undo').addEventListener('click', () => {
+          if (!undoStack.length) return;
+          redoStack.push(clone(state));
+          state = undoStack.pop();
+          selectedItemIds.clear(); selectedArrowId = null;
+          saveState(); render();
+        });
+        document.getElementById('btn-redo').addEventListener('click', () => {
+          if (!redoStack.length) return;
+          undoStack.push(clone(state));
+          state = redoStack.pop();
+          selectedItemIds.clear(); selectedArrowId = null;
+          saveState(); render();
+        });
+
+        // Field toggles
+        document.getElementById('btn-snap').addEventListener('click', () => { state.snap = !state.snap; saveState(); render(); });
+        document.getElementById('btn-creases').addEventListener('click', () => { state.showCreases = !state.showCreases; saveState(); render(); });
+        document.getElementById('btn-lock-goals').addEventListener('click', () => { state.goalsLocked = !state.goalsLocked; saveState(); render(); });
+        document.getElementById('btn-clear-drills').addEventListener('click', () => {
+          openConfirmModal('Clear Drills?', 'Remove all players, cones, balls, notes, and arrows on this layout? Default goals will reset into position.', () => {
+            pushUndo();
+            const b = getCurrentBoard();
+            b.items = defaultGoals(state.layout);
+            b.arrows = [];
+            selectedItemIds.clear(); selectedArrowId = null;
+            saveState(); render();
+          });
+        });
+
+        // Share / JSON / PNG / Print / Shortcuts
+        document.getElementById('btn-templates').addEventListener('click', () => {
+          activeTemplateTab = state.layout;
+          document.getElementById('tpl-new-name').value = '';
+          renderTemplatesModal();
+          document.getElementById('templates-modal').classList.remove('hidden');
+        });
+        document.getElementById('templates-modal-close').addEventListener('click', () => {
+          document.getElementById('templates-modal').classList.add('hidden');
+        });
+        document.querySelectorAll('.tpl-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeTemplateTab = btn.getAttribute('data-tpl-tab');
+            renderTemplatesModal();
+          });
+        });
+        document.getElementById('btn-tpl-save-new').addEventListener('click', () => {
+          const input = document.getElementById('tpl-new-name');
+          const defaultLabel = activeTemplateTab === 'practicePlan'
+            ? (state.practicePlan.title || 'Practice Plan')
+            : (state.boards[activeTemplateTab].title || activeTemplateTab);
+          const name = input.value.trim() || `${defaultLabel} Template`;
+          savedTemplates[activeTemplateTab].unshift({
+            id: uid('tpl'),
+            name,
+            updatedAt: new Date().toISOString(),
+            data: snapshotLayoutData(activeTemplateTab)
+          });
+          saveTemplatesStore();
+          input.value = '';
+          renderTemplatesModal();
+          showToast(`Saved template "${name}"`);
+        });
+        document.getElementById('btn-copy-link').addEventListener('click', () => {
+          try {
+            const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+            const url = `${location.origin}${location.pathname}#share=${encoded}`;
+            copyToClipboard(url);
+          } catch (e) { showToast('Share link too large'); }
+        });
+        document.getElementById('btn-save-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `jr-lions-lacrosse-backup.json`;
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
+        document.getElementById('input-load-json').addEventListener('change', e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              pushUndo();
+              state = normalizeState(parsed);
+              selectedItemIds.clear(); selectedArrowId = null;
+              saveState(); render();
+              showToast('Backup loaded!');
+            } catch (err) { showToast('Invalid JSON file'); }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-export-png').addEventListener('click', () => {
+          const svg = document.getElementById('board-svg');
+          const data = new XMLSerializer().serializeToString(svg);
+          const img = new Image();
+          const dims = LAYOUT_DIMS[state.layout];
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = dims.viewW * 2;
+            canvas.height = dims.viewH * 2;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const a = document.createElement('a');
+            a.download = `jr-lions-${state.layout}.png`;
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+          };
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data);
+        });
+        document.getElementById('btn-print').addEventListener('click', () => document.getElementById('print-modal').classList.remove('hidden'));
+        document.getElementById('print-modal-close').addEventListener('click', () => document.getElementById('print-modal').classList.add('hidden'));
+        document.getElementById('btn-print-current').addEventListener('click', () => {
+          document.getElementById('print-modal').classList.add('hidden');
+          document.body.classList.remove('printing-packet');
+          window.print();
+        });
+        document.getElementById('btn-print-packet').addEventListener('click', () => {
+          document.getElementById('print-modal').classList.add('hidden');
+          const root = document.getElementById('print-packet-root');
+          root.innerHTML = '';
+          // Page 1: Practice plan summary
+          const ppClone = document.getElementById('practice-plan-view').cloneNode(true);
+          ppClone.classList.remove('hidden');
+          root.appendChild(ppClone);
+          // Subsequent pages: selected field diagrams in whiteboard theme
+          ['stations4', 'halfField', 'fullField'].forEach(k => {
+            if (!document.getElementById(`pkt-${k}`).checked) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'print-page-break flex justify-center p-4';
+            const s = svgEl('svg', { xmlns: SVG_NS });
+            renderBoardToSvg(s, k, 'whiteboard', false);
+            wrap.appendChild(s);
+            root.appendChild(wrap);
+          });
+          document.body.classList.add('printing-packet');
+          setTimeout(() => {
+            window.print();
+            document.body.classList.remove('printing-packet');
+          }, 120);
+        });
+
+        document.getElementById('btn-shortcuts').addEventListener('click', () => document.getElementById('shortcuts-modal').classList.remove('hidden'));
+        document.getElementById('shortcuts-modal-close').addEventListener('click', () => document.getElementById('shortcuts-modal').classList.add('hidden'));
+
+        // Toolbar tools & items
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeTool = btn.getAttribute('data-tool');
+            updateControls();
+          });
+        });
+        document.querySelectorAll('[data-add-item]').forEach(btn => {
+          btn.addEventListener('click', () => addItem(btn.getAttribute('data-add-item')));
+        });
+        document.getElementById('btn-sel-label').addEventListener('click', editSelectedLabel);
+        document.getElementById('btn-sel-copy').addEventListener('click', duplicateSelection);
+        document.getElementById('btn-sel-delete').addEventListener('click', deleteSelection);
+
+        // Practice Plan inputs
+        document.getElementById('pp-title').addEventListener('input', e => { state.practicePlan.title = e.target.value; saveState(); });
+        document.getElementById('pp-date').addEventListener('input', e => { state.practicePlan.date = e.target.value; saveState(); });
+        document.getElementById('pp-start-time').addEventListener('input', e => { state.practicePlan.startTime = e.target.value; saveState(); renderPracticePlan(); });
+        document.getElementById('pp-clear-time').addEventListener('click', () => { state.practicePlan.startTime = ''; saveState(); renderPracticePlan(); });
+        document.getElementById('pp-focus').addEventListener('input', e => { state.practicePlan.focus = e.target.value; saveState(); });
+        document.getElementById('pp-equipment').addEventListener('input', e => { state.practicePlan.equipment = e.target.value; saveState(); });
+        document.getElementById('pp-notes').addEventListener('input', e => { state.practicePlan.notes = e.target.value; saveState(); });
+        const addBlock = () => {
+          pushUndo();
+          state.practicePlan.blocks.push({ id: uid('blk'), title: 'New Drill Segment', duration: 10, link: 'all', details: '' });
+          saveState(); renderPracticePlan();
+        };
+        document.getElementById('btn-pp-add-top').addEventListener('click', addBlock);
+        document.getElementById('btn-pp-add-bottom').addEventListener('click', addBlock);
+        document.getElementById('btn-pp-reset').addEventListener('click', () => {
+          openConfirmModal('Reset Practice Plan?', 'Restore the default starter Practice Plan? Your field diagrams will not be affected.', () => {
+            pushUndo();
+            state.practicePlan = defaultPracticePlan();
+            saveState(); renderPracticePlan();
+          });
+        });
+
+        // Zoom HUD
+        document.getElementById('btn-zoom-in').addEventListener('click', () => { applyZoom(zoomPct + 10); renderContextPill(); });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => { applyZoom(zoomPct - 10); renderContextPill(); });
+        document.getElementById('btn-zoom-reset').addEventListener('click', () => { applyZoom(100); renderContextPill(); });
+        document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+          const ws = document.getElementById('workspace');
+          const fit = Math.floor(((ws.clientWidth - 48) / 900) * 100);
+          applyZoom(Math.min(100, fit));
+          renderContextPill();
+        });
+        document.getElementById('workspace').addEventListener('wheel', e => {
+          if (state.layout !== 'practicePlan' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            applyZoom(zoomPct + (e.deltaY < 0 ? 8 : -8));
+            renderContextPill();
+          }
+        }, { passive: false });
+
+        // SVG Pointer Interactions
+        const svg = document.getElementById('board-svg');
+        svg.addEventListener('pointerdown', e => {
+          if (state.layout === 'practicePlan') return;
+          if (e.target.closest('[data-edit-station]') || e.target.closest('[data-edit-banner]')) {
+            return;
+          }
+          const board = getCurrentBoard();
+          const pt = getSvgCoords(svg, e.clientX, e.clientY);
+
+          // Arrow handle drag
+          const hEl = e.target.closest('[data-handle]');
+          if (hEl) {
+            pushUndo();
+            const ar = board.arrows.find(a => a.id === hEl.getAttribute('data-arrow-id'));
+            if (ar) {
+              dragState = { kind: hEl.getAttribute('data-handle'), arrowId: ar.id };
+              svg.setPointerCapture(e.pointerId);
+            }
+            return;
+          }
+
+          // Drawing new arrow
+          if (['pass', 'move', 'dodge', 'shot', 'pick'].includes(activeTool)) {
+            pushUndo();
+            const sp = snapPoint(pt.x, pt.y);
+            const isDodge = activeTool === 'dodge';
+            const arType = isDodge ? 'move' : activeTool;
+            const ar = { id: uid('ar'), type: arType, x1: sp.x, y1: sp.y, x2: sp.x, y2: sp.y, cx: sp.x, cy: sp.y, dodge: isDodge };
+            board.arrows.push(ar);
+            selectedItemIds.clear();
+            selectedArrowId = ar.id;
+            dragState = { kind: 'draw-arrow', arrowId: ar.id };
+            svg.setPointerCapture(e.pointerId);
+            render();
+            return;
+          }
+
+          // Clicking arrow
+          const arEl = e.target.closest('[data-arrow-id]');
+          if (arEl) {
+            const ar = board.arrows.find(a => a.id === arEl.getAttribute('data-arrow-id'));
+            selectedItemIds.clear();
+            selectedArrowId = ar ? ar.id : null;
+            if (ar) {
+              dragState = {
+                kind: 'move-arrow',
+                arrowId: ar.id,
+                startX: pt.x,
+                startY: pt.y,
+                moved: false,
+                orig: {
+                  x1: ar.x1, y1: ar.y1,
+                  x2: ar.x2, y2: ar.y2,
+                  cx: ar.cx != null ? ar.cx : (ar.x1 + ar.x2) / 2,
+                  cy: ar.cy != null ? ar.cy : (ar.y1 + ar.y2) / 2
+                }
+              };
+              svg.setPointerCapture(e.pointerId);
+            }
+            render();
+            return;
+          }
+
+          // Clicking item (players, coaches, cones, balls, notes, goals)
+          const itEl = e.target.closest('[data-item-id]');
+          if (itEl) {
+            const id = itEl.getAttribute('data-item-id');
+            const it = board.items.find(x => x.id === id);
+            if (!it) return;
+            selectedArrowId = null;
+            if (e.shiftKey) {
+              if (selectedItemIds.has(id)) selectedItemIds.delete(id);
+              else selectedItemIds.add(id);
+            } else if (!selectedItemIds.has(id)) {
+              selectedItemIds = new Set([id]);
+            }
+            if (!(it.type === 'goal' && state.goalsLocked)) {
+              const origins = {};
+              board.items.forEach(item => {
+                if (selectedItemIds.has(item.id) && !(item.type === 'goal' && state.goalsLocked)) {
+                  origins[item.id] = { x: item.x, y: item.y };
+                }
+              });
+              if (Object.keys(origins).length > 0) {
+                pushUndo();
+                dragState = { kind: 'items', startX: pt.x, startY: pt.y, origins };
+                svg.setPointerCapture(e.pointerId);
+              }
+            }
+            render();
+            return;
+          }
+
+          // Empty field → Box select
+          selectedItemIds.clear();
+          selectedArrowId = null;
+          dragState = { kind: 'box', startX: pt.x, startY: pt.y };
+          svg.setPointerCapture(e.pointerId);
+          render();
+        });
+
+        svg.addEventListener('pointermove', e => {
+          if (!dragState) return;
+          const board = getCurrentBoard();
+          const pt = getSvgCoords(svg, e.clientX, e.clientY);
+
+          if (dragState.kind === 'items') {
+            const dx = pt.x - dragState.startX;
+            const dy = pt.y - dragState.startY;
+            for (const [id, orig] of Object.entries(dragState.origins)) {
+              const it = board.items.find(x => x.id === id);
+              if (!it) continue;
+              const np = snapPoint(orig.x + dx, orig.y + dy);
+              it.x = np.x; it.y = np.y;
+            }
+            render();
+          } else if (dragState.kind === 'move-arrow') {
+            const ar = board.arrows.find(a => a.id === dragState.arrowId);
+            if (!ar) return;
+            const rawDx = pt.x - dragState.startX;
+            const rawDy = pt.y - dragState.startY;
+            if (!dragState.moved && Math.hypot(rawDx, rawDy) > 2) {
+              pushUndo();
+              dragState.moved = true;
+            }
+            if (dragState.moved) {
+              const o = dragState.orig;
+              const snappedStart = snapPoint(o.x1 + rawDx, o.y1 + rawDy);
+              const dx = snappedStart.x - o.x1;
+              const dy = snappedStart.y - o.y1;
+              ar.x1 = o.x1 + dx; ar.y1 = o.y1 + dy;
+              ar.x2 = o.x2 + dx; ar.y2 = o.y2 + dy;
+              ar.cx = o.cx + dx; ar.cy = o.cy + dy;
+              render();
+            }
+          } else if (['arrow-start', 'arrow-mid', 'arrow-end', 'draw-arrow'].includes(dragState.kind)) {
+            const ar = board.arrows.find(a => a.id === dragState.arrowId);
+            if (!ar) return;
+            const sp = snapPoint(pt.x, pt.y);
+            if (dragState.kind === 'arrow-start') {
+              ar.x1 = sp.x; ar.y1 = sp.y;
+            } else if (dragState.kind === 'arrow-mid') {
+              ar.cx = Math.round(pt.x); ar.cy = Math.round(pt.y);
+            } else {
+              ar.x2 = sp.x; ar.y2 = sp.y;
+              if (dragState.kind === 'draw-arrow') {
+                ar.cx = (ar.x1 + ar.x2) / 2;
+                ar.cy = (ar.y1 + ar.y2) / 2;
+              }
+            }
+            render();
+          } else if (dragState.kind === 'box') {
+            const rect = document.getElementById('box-select-rect');
+            if (!rect) return;
+            const x = Math.min(dragState.startX, pt.x);
+            const y = Math.min(dragState.startY, pt.y);
+            const w = Math.abs(pt.x - dragState.startX);
+            const h = Math.abs(pt.y - dragState.startY);
+            rect.setAttribute('x', x); rect.setAttribute('y', y);
+            rect.setAttribute('width', w); rect.setAttribute('height', h);
+            rect.setAttribute('visibility', 'visible');
+          }
+        });
+
+        svg.addEventListener('pointerup', e => {
+          if (!dragState) return;
+          if (dragState.kind === 'box') {
+            const rect = document.getElementById('box-select-rect');
+            if (rect) {
+              const bx = Number(rect.getAttribute('x'));
+              const by = Number(rect.getAttribute('y'));
+              const bw = Number(rect.getAttribute('width'));
+              const bh = Number(rect.getAttribute('height'));
+              rect.setAttribute('visibility', 'hidden');
+              if (bw > 6 || bh > 6) {
+                selectedItemIds = new Set(
+                  getCurrentBoard().items
+                    .filter(it => it.x >= bx && it.x <= bx + bw && it.y >= by && it.y <= by + bh)
+                    .map(it => it.id)
+                );
+              }
+            }
+          } else if (dragState.kind === 'draw-arrow') {
+            const ar = getCurrentBoard().arrows.find(a => a.id === dragState.arrowId);
+            if (ar && Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1) < 12) {
+              getCurrentBoard().arrows = getCurrentBoard().arrows.filter(a => a.id !== ar.id);
+              selectedArrowId = null;
+            }
+            activeTool = 'select';
+          }
+          dragState = null;
+          saveState(); render();
+        });
+
+        // Double-click editing
+        svg.addEventListener('dblclick', e => {
+          const stLbl = e.target.closest('[data-edit-station]');
+          if (stLbl) {
+            const idx = Number(stLbl.getAttribute('data-edit-station'));
+            const board = getCurrentBoard();
+            openEditModal({
+              title: `Edit Station ${idx + 1} Label`,
+              label: 'Station Label',
+              value: board.stationLabels[idx] || DEFAULT_STATION_LABELS[idx],
+              onSave: val => { pushUndo(); board.stationLabels[idx] = val.trim() || DEFAULT_STATION_LABELS[idx]; saveState(); render(); }
+            });
+            return;
+          }
+          if (e.target.closest('[data-edit-banner]')) {
+            const board = getCurrentBoard();
+            openEditModal({
+              title: 'Edit Diagram Title',
+              label: 'Title',
+              value: board.title,
+              onSave: val => { pushUndo(); board.title = val.trim() || board.title; saveState(); render(); }
+            });
+            return;
+          }
+          const itEl = e.target.closest('[data-item-id]');
+          if (itEl) {
+            selectedItemIds = new Set([itEl.getAttribute('data-item-id')]);
+            editSelectedLabel();
+          }
+        });
+
+        // Keyboard shortcuts
+        window.addEventListener('keydown', e => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+            e.preventDefault(); document.getElementById('btn-undo').click();
+          } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+            e.preventDefault(); document.getElementById('btn-redo').click();
+          } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.layout !== 'practicePlan') {
+            e.preventDefault(); deleteSelection();
+          }
+        });
+
+        window.addEventListener('resize', renderContextPill);
+        document.getElementById('workspace').addEventListener('scroll', renderContextPill);
+      }
+
+      /* ======================== STARTUP ======================== */
+      wireEvents();
+      render();
+    })();
+  </script>
+</body>
+</html>
