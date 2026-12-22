@@ -42,7 +42,7 @@
         </div>
         <div class="leading-tight hidden sm:block">
           <div class="font-extrabold text-sm tracking-tight whitespace-nowrap">Jr Lions Lacrosse</div>
-          <div class="text-[10px] text-emerald-100/80 font-medium whitespace-nowrap">Practice Plan • 4 Stations • Half • Full</div>
+          <div class="text-[10px] text-emerald-100/80 font-medium whitespace-nowrap">Practice Plan • Stations • Half • Full</div>
         </div>
       </div>
 
@@ -52,9 +52,17 @@
       <select id="layout-select" title="Switch Layout"
         class="h-8 px-2.5 rounded-lg bg-white text-slate-900 text-xs font-bold border border-emerald-700 shadow-sm cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-[#f2c230]">
         <option value="practicePlan">Practice Plan</option>
-        <option value="stations4">4 Stations</option>
+        <option value="stations4">Stations</option>
         <option value="halfField">Half Field</option>
         <option value="fullField">Full Field</option>
+      </select>
+
+      <!-- Station Count Dropdown (Stations layout only) -->
+      <select id="station-count-select" title="Number of Stations (2–4)"
+        class="hidden h-8 px-2.5 rounded-lg bg-[#f2c230] text-[#0b3d2e] text-xs font-extrabold border border-amber-300 shadow-sm cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-white">
+        <option value="2">2 Stations</option>
+        <option value="3">3 Stations</option>
+        <option value="4">4 Stations</option>
       </select>
 
       <!-- Undo / Redo -->
@@ -342,7 +350,7 @@
   </div>
 
   <!-- ==================== EDIT MODAL ==================== -->
-  <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+  <div id="edit-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
       <h3 id="edit-modal-title" class="text-base font-extrabold text-slate-900">Edit</h3>
       <div class="space-y-3">
@@ -375,7 +383,7 @@
   </div>
 
   <!-- ==================== CONFIRM MODAL ==================== -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
       <h3 id="confirm-modal-title" class="text-base font-extrabold text-slate-900">Confirm</h3>
       <p id="confirm-modal-message" class="text-sm text-slate-600"></p>
@@ -397,7 +405,7 @@
         </button>
         <div class="border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="text-xs font-extrabold text-slate-800">Full Practice Packet</div>
-          <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-stations4" checked /> Include 4 Stations</label>
+          <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-stations4" checked /> Include Stations</label>
           <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-halfField" checked /> Include Half Field</label>
           <label class="flex items-center gap-2 text-xs"><input type="checkbox" id="pkt-fullField" /> Include Full Field</label>
           <button id="btn-print-packet"
@@ -426,7 +434,7 @@
       <!-- Layout Tabs -->
       <div class="px-5 pt-3 pb-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 flex-wrap shrink-0">
         <button data-tpl-tab="practicePlan" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Practice Plan</button>
-        <button data-tpl-tab="stations4" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">4 Stations</button>
+        <button data-tpl-tab="stations4" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Stations</button>
         <button data-tpl-tab="halfField" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Half Field</button>
         <button data-tpl-tab="fullField" class="tpl-tab-btn h-8 px-3 rounded-lg text-xs font-bold border cursor-pointer">Full Field</button>
       </div>
@@ -467,7 +475,7 @@
   </div>
 
   <!-- ==================== TOAST ==================== -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xl no-print"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xl no-print"></div>
 
   <!-- ==================== PRINT PACKET CONTAINER ==================== -->
   <div id="print-packet-root"></div>
@@ -484,56 +492,458 @@
       const GRID_ORIGIN_X = 32;
       const GRID_ORIGIN_Y = 205;
 
-      const DEFAULT_STATION_LABELS = ['STATION 1', 'STATION 2', 'STATION 3', 'STATION 4'];
+      function mapLegacyY(y) {
+        // Legacy 4-Stations spanned y=205..1245 (1040px); current spans y=205..1087 (882px)
+        return Math.round(205 + (y - 205) * (882 / 1040));
+      }
 
-      const CONE_COLORS = [
-        { id: 'orange', label: 'Orange', fill: '#f97316', stroke: '#9a3412' },
-        { id: 'yellow', label: 'Yellow', fill: '#facc15', stroke: '#854d0e' },
-        { id: 'red',    label: 'Red',    fill: '#ef4444', stroke: '#991b1b' },
-        { id: 'blue',   label: 'Blue',   fill: '#3b82f6', stroke: '#1e40af' },
-        { id: 'green',  label: 'Green',  fill: '#22c55e', stroke: '#166534' },
-        { id: 'black',  label: 'Black',  fill: '#1e293b', stroke: '#0f172a' }
-      ];
+      function convertLegacyStations4(raw) {
+        const stationLabels = ['STATION 1', 'STATION 2', 'STATION 3', 'STATION 4'];
+        const labelIdx = { 'cs-t1': 0, 'cs-t2': 1, 'cs-t3': 2, 'cs-t4': 3 };
+        const items = [];
+        (raw.items || []).forEach(it => {
+          if (Object.prototype.hasOwnProperty.call(labelIdx, it.id)) {
+            stationLabels[labelIdx[it.id]] = String(it.text || stationLabels[labelIdx[it.id]]);
+            return;
+          }
+          if (it.type === 'goal') {
+            items.push({ id: it.id, type: 'goal', x: it.x, y: mapLegacyY(it.y), rot: it.rotation || 0, defaultGoal: true });
+          } else if (it.type === 'player') {
+            items.push({ id: it.id, type: 'offense', x: it.x, y: mapLegacyY(it.y), label: 'O' });
+          } else if (it.type === 'coach') {
+            items.push({ id: it.id, type: 'coach', x: it.x, y: mapLegacyY(it.y), label: 'C' });
+          } else if (it.type === 'cone') {
+            items.push({ id: it.id, type: 'cone', x: it.x, y: mapLegacyY(it.y), color: it.color || 'orange' });
+          } else if (it.type === 'balls' || it.type === 'ball') {
+            items.push({ id: it.id, type: it.type, x: it.x, y: mapLegacyY(it.y) });
+          } else if (it.type === 'text') {
+            items.push({ id: it.id, type: 'note', x: it.x, y: mapLegacyY(it.y), text: String(it.text || ''), fontSize: Number(it.fontSize) || 14 });
+          }
+        });
+        const styleToType = { dashed: 'pass', solid: 'move', shot: 'shot', pick: 'pick' };
+        const arrows = (raw.arrows || []).map(ar => ({
+          id: ar.id,
+          type: styleToType[ar.style] || ar.type || 'move',
+          x1: ar.x1, y1: mapLegacyY(ar.y1),
+          x2: ar.x2, y2: mapLegacyY(ar.y2),
+          cx: ar.cx != null ? ar.cx : Math.round((ar.x1 + ar.x2) / 2),
+          cy: ar.cy != null ? mapLegacyY(ar.cy) : Math.round((mapLegacyY(ar.y1) + mapLegacyY(ar.y2)) / 2),
+          dodge: false
+        }));
+        return {
+          title: raw.headerTitle || '4-Station Practice Layout',
+          subtitle: raw.headerSubtitle || 'Double-click any station label or banner to edit',
+          stationCount: 4,
+          stationLabels,
+          items,
+          arrows
+        };
+      }
+
+      const BUILTIN_TEMPLATES = {
+        practicePlan: [],
+        stations4: [
+          {
+            id: 'builtin-st4-patriot-s3',
+            name: '2027 - Patriot Session 3 - Stations 1-4',
+            builtIn: true,
+            data: {
+              title: '4-Station Practice Layout',
+              subtitle: 'Double-click any station label or banner to edit',
+              stationLabels: [
+                'Feed to Finish',
+                'Alley - Give & Go',
+                'Zig Zag Behind - 1 Handed Cradle to 2 Handed Shot',
+                'Zig Zag Up Top - 2 Handed Cradle to Shot'
+              ],
+              items: [
+                { id: 'g-s1', type: 'goal', x: 266, y: 309, rot: 0, defaultGoal: true },
+                { id: 'g-s2', type: 'goal', x: 734, y: 309, rot: 0, defaultGoal: true },
+                { id: 'g-s3', type: 'goal', x: 266, y: 907, rot: 180, defaultGoal: true },
+                { id: 'g-s4', type: 'goal', x: 734, y: 985, rot: 180, defaultGoal: true },
+                { id: 'it-xo8apfn', type: 'offense', x: 162, y: 283, label: 'O' },
+                { id: 'it-drc6sns', type: 'offense', x: 396, y: 595, label: 'O' },
+                { id: 'it-xdr3h4o', type: 'offense', x: 422, y: 621, label: 'O' },
+                { id: 'it-5hi7k8j', type: 'offense', x: 370, y: 283, label: 'O' },
+                { id: 'it-kit98vj', type: 'cone', x: 162, y: 309, color: 'orange' },
+                { id: 'it-xo7zzey', type: 'cone', x: 370, y: 309, color: 'orange' },
+                { id: 'it-ibq0j2w', type: 'cone', x: 266, y: 413, color: 'orange' },
+                { id: 'it-zxe22h9', type: 'cone', x: 370, y: 569, color: 'orange' },
+                { id: 'it-76as8lq', type: 'cone', x: 162, y: 569, color: 'orange' },
+                { id: 'it-8gt90zr', type: 'offense', x: 136, y: 595, label: 'O' },
+                { id: 'it-nr35wfn', type: 'offense', x: 110, y: 621, label: 'O' },
+                { id: 'it-spedhai', type: 'offense', x: 136, y: 257, label: 'O' },
+                { id: 'it-aei1wup', type: 'offense', x: 396, y: 257, label: 'O' },
+                { id: 'it-c2l3pro', type: 'note', x: 448, y: 517, text: 'RH Feed', fontSize: 12 },
+                { id: 'it-n57qg68', type: 'note', x: 84, y: 517, text: 'LH Feed', fontSize: 12 },
+                { id: 'it-7fh8lp9', type: 'note', x: 448, y: 335, text: 'LH Finish', fontSize: 12 },
+                { id: 'it-52zepcp', type: 'note', x: 84, y: 335, text: 'RH Finish', fontSize: 12 },
+                { id: 'it-zqwzf4k', type: 'cone', x: 604, y: 569, color: 'orange' },
+                { id: 'it-phcu577', type: 'cone', x: 864, y: 569, color: 'orange' },
+                { id: 'it-81zlxxe', type: 'cone', x: 734, y: 491, color: 'orange' },
+                { id: 'it-z3be7y7', type: 'cone', x: 864, y: 309, color: 'orange' },
+                { id: 'it-zcr52q9', type: 'cone', x: 604, y: 309, color: 'orange' },
+                { id: 'it-5jkusq7', type: 'offense', x: 864, y: 595, label: 'O' },
+                { id: 'it-x4lete1', type: 'offense', x: 604, y: 595, label: 'O' },
+                { id: 'it-u1dktid', type: 'offense', x: 578, y: 621, label: 'O' },
+                { id: 'it-zxo0rwb', type: 'offense', x: 890, y: 621, label: 'O' },
+                { id: 'it-safakyi', type: 'offense', x: 578, y: 283, label: 'O' },
+                { id: 'it-o8fb0xh', type: 'offense', x: 890, y: 283, label: 'O' },
+                { id: 'it-huksvhq', type: 'offense', x: 552, y: 257, label: 'O' },
+                { id: 'it-xgf6mse', type: 'offense', x: 916, y: 257, label: 'O' },
+                { id: 'it-om0lorz', type: 'note', x: 630, y: 257, text: 'RH Feed', fontSize: 12 },
+                { id: 'it-ffy678h', type: 'note', x: 838, y: 257, text: 'LH Feed', fontSize: 12 },
+                { id: 'it-lnztymr', type: 'note', x: 812, y: 491, text: 'RH Finish', fontSize: 12 },
+                { id: 'it-z8qbcao', type: 'note', x: 656, y: 491, text: 'LH Finish', fontSize: 12 },
+                { id: 'it-8aayv7t', type: 'cone', x: 890, y: 725, color: 'orange' },
+                { id: 'it-pzqt8m3', type: 'cone', x: 578, y: 725, color: 'orange' },
+                { id: 'it-v3z94d7', type: 'offense', x: 552, y: 699, label: 'O' },
+                { id: 'it-bc06cik', type: 'offense', x: 526, y: 673, label: 'O' },
+                { id: 'it-ml3hpcg', type: 'offense', x: 916, y: 699, label: 'O' },
+                { id: 'it-jjkr0e7', type: 'offense', x: 942, y: 673, label: 'O' },
+                { id: 'it-1mdqumv', type: 'cone', x: 656, y: 803, color: 'orange' },
+                { id: 'it-qe8gye8', type: 'cone', x: 812, y: 803, color: 'orange' },
+                { id: 'it-r0au6ff', type: 'cone', x: 734, y: 725, color: 'orange' },
+                { id: 'it-xmdnx2y', type: 'cone', x: 734, y: 803, color: 'orange' },
+                { id: 'it-rba8shq', type: 'cone', x: 110, y: 1011, color: 'orange' },
+                { id: 'it-hm4pr1k', type: 'cone', x: 422, y: 1011, color: 'orange' },
+                { id: 'it-c641fuf', type: 'offense', x: 84, y: 1037, label: 'O' },
+                { id: 'it-ytxxafd', type: 'offense', x: 58, y: 1063, label: 'O' },
+                { id: 'it-ddojwd8', type: 'offense', x: 448, y: 1037, label: 'O' },
+                { id: 'it-tbvzpcl', type: 'offense', x: 474, y: 1063, label: 'O' },
+                { id: 'it-8wm5ee0', type: 'cone', x: 188, y: 959, color: 'orange' },
+                { id: 'it-itq7tei', type: 'cone', x: 344, y: 959, color: 'orange' },
+                { id: 'it-eqsfw2i', type: 'cone', x: 110, y: 907, color: 'orange' },
+                { id: 'it-gi07prh', type: 'cone', x: 422, y: 907, color: 'orange' },
+                { id: 'it-j25tn6b', type: 'note', x: 84, y: 803, text: 'LH Shot', fontSize: 12 },
+                { id: 'it-wx0tiyb', type: 'note', x: 448, y: 803, text: 'RH Shot', fontSize: 12 },
+                { id: 'it-b6h11a3', type: 'note', x: 578, y: 881, text: 'RH Shot', fontSize: 12 },
+                { id: 'it-65n7m5e', type: 'note', x: 890, y: 881, text: 'LH Shot', fontSize: 12 }
+              ],
+              arrows: [
+                { id: 'ar-nma5ymf', type: 'move', x1: 162, y1: 335, x2: 292, y2: 439, cx: 164, cy: 440, dodge: false, step: null },
+                { id: 'ar-xxiethb', type: 'move', x1: 370, y1: 335, x2: 240, y2: 439, cx: 371, cy: 440, dodge: false, step: null },
+                { id: 'ar-dbfcw5o', type: 'pass', x1: 396, y1: 569, x2: 292, y2: 439, cx: 344, cy: 504, dodge: false, step: 1 },
+                { id: 'ar-wd4p0ti', type: 'pass', x1: 136, y1: 569, x2: 240, y2: 439, cx: 188, cy: 504, dodge: false, step: 1 },
+                { id: 'ar-85wpbky', type: 'move', x1: 630, y1: 569, x2: 708, y2: 491, cx: 682, cy: 543, dodge: false },
+                { id: 'ar-1jlgchd', type: 'move', x1: 708, y1: 491, x2: 682, y2: 387, cx: 682, cy: 439, dodge: false },
+                { id: 'ar-hc5umtn', type: 'move', x1: 838, y1: 569, x2: 760, y2: 491, cx: 786, cy: 546, dodge: false },
+                { id: 'ar-0wjfwuf', type: 'move', x1: 760, y1: 491, x2: 786, y2: 387, cx: 788, cy: 442, dodge: false },
+                { id: 'ar-hntln1n', type: 'pass', x1: 604, y1: 543, x2: 578, y2: 309, cx: 591, cy: 426, dodge: false, step: 1 },
+                { id: 'ar-jhsukki', type: 'pass', x1: 864, y1: 543, x2: 890, y2: 309, cx: 877, cy: 426, dodge: false, step: 1 },
+                { id: 'ar-ezemywm', type: 'pass', x1: 578, y1: 309, x2: 682, y2: 387, cx: 643, cy: 361, dodge: false, step: 2 },
+                { id: 'ar-yncmm3q', type: 'pass', x1: 890, y1: 309, x2: 786, y2: 387, cx: 825, cy: 361, dodge: false, step: 2 },
+                { id: 'ar-yz1k4zd', type: 'shot', x1: 682, y1: 387, x2: 734, y2: 335, cx: 708, cy: 361, dodge: false, step: 3 },
+                { id: 'ar-dnkclah', type: 'shot', x1: 786, y1: 387, x2: 734, y2: 335, cx: 760, cy: 361, dodge: false, step: 3 },
+                { id: 'ar-42lexel', type: 'move', x1: 292, y1: 439, x2: 318, y2: 387, cx: 321, cy: 440, dodge: false },
+                { id: 'ar-gjvwu0l', type: 'move', x1: 240, y1: 439, x2: 214, y2: 387, cx: 213, cy: 439, dodge: false },
+                { id: 'ar-6pjqijn', type: 'shot', x1: 214, y1: 387, x2: 266, y2: 335, cx: 240, cy: 361, dodge: false, step: 2 },
+                { id: 'ar-oikmcj2', type: 'shot', x1: 318, y1: 387, x2: 266, y2: 335, cx: 292, cy: 361, dodge: false, step: 2 },
+                { id: 'ar-634uyo9', type: 'move', x1: 578, y1: 725, x2: 656, y2: 777, cx: 617, cy: 751, dodge: true },
+                { id: 'ar-cxqx8uo', type: 'move', x1: 656, y1: 777, x2: 708, y2: 725, cx: 682, cy: 751, dodge: false },
+                { id: 'ar-f7mga68', type: 'move', x1: 890, y1: 725, x2: 812, y2: 777, cx: 851, cy: 751, dodge: true },
+                { id: 'ar-abng3qy', type: 'move', x1: 812, y1: 777, x2: 760, y2: 725, cx: 773, cy: 738, dodge: false },
+                { id: 'ar-tvg3bae', type: 'move', x1: 708, y1: 725, x2: 812, y2: 855, cx: 760, cy: 790, dodge: false },
+                { id: 'ar-afn3enb', type: 'move', x1: 760, y1: 725, x2: 656, y2: 855, cx: 708, cy: 790, dodge: false },
+                { id: 'ar-sip58zv', type: 'shot', x1: 656, y1: 855, x2: 734, y2: 959, cx: 695, cy: 907, dodge: false },
+                { id: 'ar-623evq1', type: 'shot', x1: 812, y1: 855, x2: 734, y2: 959, cx: 773, cy: 907, dodge: false },
+                { id: 'ar-z4v6qq3', type: 'move', x1: 110, y1: 1011, x2: 162, y2: 959, cx: 136, cy: 985, dodge: true },
+                { id: 'ar-n4mb6dm', type: 'move', x1: 422, y1: 1011, x2: 370, y2: 959, cx: 396, cy: 985, dodge: true },
+                { id: 'ar-7h1cth7', type: 'move', x1: 370, y1: 959, x2: 448, y2: 907, cx: 409, cy: 933, dodge: false },
+                { id: 'ar-xirir7m', type: 'move', x1: 162, y1: 959, x2: 84, y2: 907, cx: 123, cy: 933, dodge: false },
+                { id: 'ar-m91mwil', type: 'move', x1: 84, y1: 907, x2: 188, y2: 829, cx: 137, cy: 832, dodge: false },
+                { id: 'ar-facngni', type: 'move', x1: 448, y1: 907, x2: 344, y2: 829, cx: 392, cy: 831, dodge: false },
+                { id: 'ar-pz4i9vs', type: 'shot', x1: 188, y1: 829, x2: 266, y2: 881, cx: 227, cy: 855, dodge: false },
+                { id: 'ar-dedjcnb', type: 'shot', x1: 344, y1: 829, x2: 266, y2: 881, cx: 305, cy: 855, dodge: false }
+              ]
+            }
+          },
+          {
+            id: 'builtin-st4-patriot-1220-14',
+            name: '12.20.26 - Patriot Stations 1-4',
+            builtIn: true,
+            data: convertLegacyStations4({
+              headerTitle: 'PATRIOT PRACTICE STATIONS',
+              headerSubtitle: '1-4-STATIONS TO A SHOT',
+              items: [
+                { id: 'g-st1', type: 'goal', x: 266, y: 335, rotation: 0 },
+                { id: 'g-st2', type: 'goal', x: 734, y: 335, rotation: 0 },
+                { id: 'g-st3', type: 'goal', x: 266, y: 1115, rotation: 180 },
+                { id: 'g-st4', type: 'goal', x: 734, y: 1115, rotation: 180 },
+                { id: 'cs-t1', type: 'text', x: 266, y: 245, text: '1 - GIVE & GO', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t2', type: 'text', x: 734, y: 245, text: '2 - ZIG ZAG CRADLE', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t3', type: 'text', x: 266, y: 765, text: '4 - V-CUT', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t4', type: 'text', x: 734, y: 765, text: '3 - In-Tight Finishing', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-s1p1', type: 'player', x: 110, y: 361 },
+                { id: 'cs-s1p2', type: 'player', x: 422, y: 361 },
+                { id: 'cs-s1c', type: 'coach', x: 266, y: 569 },
+                { id: 'cs-s1b', type: 'balls', x: 84, y: 335 },
+                { id: 'cs-s2p', type: 'player', x: 578, y: 621 },
+                { id: 'cs-s2c1', type: 'cone', x: 734, y: 621 },
+                { id: 'cs-s2c2', type: 'cone', x: 630, y: 543 },
+                { id: 'cs-s2c3', type: 'cone', x: 734, y: 517 },
+                { id: 'cs-s2c4', type: 'cone', x: 838, y: 543 },
+                { id: 'cs-s4c1', type: 'coach', x: 266, y: 803 },
+                { id: 'cs-s4p1', type: 'player', x: 110, y: 1063 },
+                { id: 'cs-s4p2', type: 'player', x: 422, y: 1063 },
+                { id: 'cs-s3c1', type: 'coach', x: 578, y: 855 },
+                { id: 'cs-s3c2', type: 'coach', x: 890, y: 855 },
+                { id: 'cs-s3p1', type: 'player', x: 630, y: 1141 },
+                { id: 'cs-s3p2', type: 'player', x: 838, y: 1141 },
+                { id: 'balls_kynio8', type: 'balls', x: 448, y: 335 },
+                { id: 'player_rwvzsi', type: 'player', x: 110, y: 335 },
+                { id: 'player_daq4a9', type: 'player', x: 422, y: 335 },
+                { id: 'player_8sbi13', type: 'player', x: 110, y: 309 },
+                { id: 'player_9qclk5', type: 'player', x: 422, y: 309 },
+                { id: 'balls_a8slv1', type: 'balls', x: 604, y: 647 },
+                { id: 'balls_1sblbr', type: 'balls', x: 864, y: 647 },
+                { id: 'player_mq5u85', type: 'player', x: 890, y: 621 },
+                { id: 'cone_9ykb93', type: 'cone', x: 812, y: 465 },
+                { id: 'cone_iiaj4x', type: 'cone', x: 656, y: 465 },
+                { id: 'player_zymklp', type: 'player', x: 552, y: 647 },
+                { id: 'player_w4oznp', type: 'player', x: 916, y: 647 },
+                { id: 'text_d796zj', type: 'text', x: 110, y: 543, text: 'RH', fontSize: 14 },
+                { id: 'text_3lxibk', type: 'text', x: 422, y: 543, text: 'LH', fontSize: 14 },
+                { id: 'text_74q2cy', type: 'text', x: 552, y: 543, text: 'RH', fontSize: 14 },
+                { id: 'text_32kmj6', type: 'text', x: 916, y: 543, text: 'LH', fontSize: 14 },
+                { id: 'player_dubaxc', type: 'player', x: 838, y: 1167 },
+                { id: 'player_tnmkcv', type: 'player', x: 838, y: 1193 },
+                { id: 'player_y2uvcm', type: 'player', x: 630, y: 1167 },
+                { id: 'player_4msae7', type: 'player', x: 630, y: 1193 },
+                { id: 'cone_0r8xt4', type: 'cone', x: 656, y: 1115 },
+                { id: 'cone_voy8b2', type: 'cone', x: 812, y: 1115 },
+                { id: 'cone_oxm8jx', type: 'cone', x: 734, y: 1011 },
+                { id: 'balls_k48b6o', type: 'balls', x: 916, y: 855 },
+                { id: 'balls_kpjphz', type: 'balls', x: 552, y: 855 },
+                { id: 'cone_e15mvi', type: 'cone', x: 214, y: 1037 },
+                { id: 'cone_ketj1i', type: 'cone', x: 318, y: 1037 },
+                { id: 'cone_r8c5ey', type: 'cone', x: 188, y: 933 },
+                { id: 'cone_dnbdw7', type: 'cone', x: 344, y: 933 },
+                { id: 'balls_1rcrnp', type: 'balls', x: 240, y: 803 },
+                { id: 'balls_mqh2qv', type: 'balls', x: 292, y: 803 },
+                { id: 'player_u7vxas', type: 'player', x: 84, y: 1089 },
+                { id: 'player_38eytx', type: 'player', x: 448, y: 1089 },
+                { id: 'player_we2nun', type: 'player', x: 526, y: 673 },
+                { id: 'player_61b0fs', type: 'player', x: 942, y: 673 },
+                { id: 'player_3z58tr', type: 'player', x: 58, y: 1115 },
+                { id: 'player_xj8ns0', type: 'player', x: 474, y: 1115 },
+                { id: 'text_02qk2r', type: 'text', x: 864, y: 1063, text: 'RH', fontSize: 14 },
+                { id: 'text_gy5fdg', type: 'text', x: 604, y: 1063, text: 'LH', fontSize: 14 },
+                { id: 'text_cdr8j8', type: 'text', x: 422, y: 1011, text: 'RH', fontSize: 14 },
+                { id: 'text_2berjb', type: 'text', x: 110, y: 1011, text: 'LH', fontSize: 14 },
+                { id: 'cone_0jl8va', type: 'cone', x: 136, y: 387 },
+                { id: 'cone_vs79zr', type: 'cone', x: 396, y: 387 },
+                { id: 'cone_6obral', type: 'cone', x: 136, y: 1063 },
+                { id: 'cone_rye9wm', type: 'cone', x: 396, y: 1063 }
+              ],
+              arrows: [
+                { id: 'cs-a1', style: 'dashed', x1: 110, y1: 387, cx: 136, cy: 491, x2: 240, y2: 569 },
+                { id: 'cs-a2', style: 'solid', x1: 136, y1: 387, cx: 188, cy: 413, x2: 240, y2: 413 },
+                { id: 'cs-a3', style: 'dashed', x1: 422, y1: 387, cx: 396, cy: 491, x2: 292, y2: 569 },
+                { id: 'cs-a4', style: 'solid', x1: 396, y1: 387, cx: 344, cy: 413, x2: 292, y2: 413 },
+                { id: 'cs-a6', style: 'solid', x1: 604, y1: 621, cx: 630, cy: 621, x2: 656, y2: 569 },
+                { id: 'cs-a8', style: 'shot', x1: 812, y1: 439, cx: 786, cy: 413, x2: 734, y2: 361 },
+                { id: 'cs-a9', style: 'dashed', x1: 266, y1: 829, cx: 331, cy: 884, x2: 370, y2: 933 },
+                { id: 'cs-a10', style: 'dashed', x1: 266, y1: 829, cx: 202, cy: 884, x2: 162, y2: 933 },
+                { id: 'cs-a11', style: 'solid', x1: 136, y1: 1063, cx: 162, cy: 1063, x2: 188, y2: 1037 },
+                { id: 'cs-a12', style: 'solid', x1: 396, y1: 1063, cx: 370, cy: 1063, x2: 344, y2: 1037 },
+                { id: 'cs-a13', style: 'solid', x1: 630, y1: 1115, cx: 682, cy: 959, x2: 812, y2: 1011 },
+                { id: 'cs-a14', style: 'solid', x1: 838, y1: 1115, cx: 786, cy: 959, x2: 656, y2: 1011 },
+                { id: 'a_3zij4c', style: 'dashed', x1: 266, y1: 543, cx: 240, cy: 491, x2: 240, y2: 413 },
+                { id: 'a_wjcmrx', style: 'dashed', x1: 266, y1: 543, cx: 292, cy: 491, x2: 292, y2: 413 },
+                { id: 'a_iygxho', style: 'shot', x1: 240, y1: 413, cx: 266, cy: 387, x2: 266, y2: 361 },
+                { id: 'a_spiqg4', style: 'shot', x1: 292, y1: 413, cx: 266, cy: 387, x2: 266, y2: 361 },
+                { id: 'a_b8rexf', style: 'solid', x1: 656, y1: 569, cx: 656, cy: 595, x2: 708, y2: 621 },
+                { id: 'a_g8atfo', style: 'solid', x1: 864, y1: 621, cx: 838, cy: 621, x2: 812, y2: 569 },
+                { id: 'a_hyxfkz', style: 'shot', x1: 656, y1: 439, cx: 682, cy: 413, x2: 734, y2: 361 },
+                { id: 'a_23tlcs', style: 'solid', x1: 812, y1: 569, cx: 812, cy: 595, x2: 760, y2: 621 },
+                { id: 'a_jkb2ko', style: 'solid', x1: 708, y1: 621, cx: 734, cy: 569, x2: 734, y2: 543 },
+                { id: 'a_z7kkih', style: 'solid', x1: 760, y1: 621, cx: 734, cy: 569, x2: 734, y2: 543 },
+                { id: 'a_mguy8h', style: 'solid', x1: 760, y1: 543, cx: 864, cy: 517, x2: 812, y2: 439 },
+                { id: 'a_48v1n4', style: 'solid', x1: 708, y1: 543, cx: 604, cy: 517, x2: 656, y2: 439 },
+                { id: 'a_aqw0g7', style: 'dashed', x1: 578, y1: 881, cx: 604, cy: 933, x2: 656, y2: 1011 },
+                { id: 'a_aeetmk', style: 'dashed', x1: 890, y1: 881, cx: 864, cy: 933, x2: 812, y2: 1011 },
+                { id: 'a_cvbfj4', style: 'shot', x1: 656, y1: 1011, cx: 682, cy: 1037, x2: 734, y2: 1089 },
+                { id: 'a_dkoprl', style: 'shot', x1: 812, y1: 1011, cx: 786, cy: 1037, x2: 734, y2: 1089 },
+                { id: 'a_k4z2ad', style: 'solid', x1: 188, y1: 1037, cx: 110, cy: 959, x2: 162, y2: 933 },
+                { id: 'a_p250g8', style: 'solid', x1: 344, y1: 1037, cx: 422, cy: 959, x2: 370, y2: 933 },
+                { id: 'a_1ygp6o', style: 'shot', x1: 162, y1: 933, cx: 214, cy: 1011, x2: 266, y2: 1089 },
+                { id: 'a_1ipnne', style: 'shot', x1: 370, y1: 933, cx: 318, cy: 1011, x2: 266, y2: 1089 }
+              ]
+            })
+          },
+          {
+            id: 'builtin-st4-patriot-1220-58',
+            name: '12.20.26 - Patriot Stations 5-8',
+            builtIn: true,
+            data: convertLegacyStations4({
+              headerTitle: 'PATRIOT PRACTICE STATIONS',
+              headerSubtitle: '5-8 STATIONS TO A SHOT',
+              items: [
+                { id: 'g-st1', type: 'goal', x: 266, y: 335, rotation: 0 },
+                { id: 'g-st2', type: 'goal', x: 734, y: 439, rotation: 0 },
+                { id: 'g-st3', type: 'goal', x: 266, y: 1115, rotation: 180 },
+                { id: 'g-st4', type: 'goal', x: 734, y: 1115, rotation: 180 },
+                { id: 'cs-t1', type: 'text', x: 266, y: 245, text: '5 - Flip Drill', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t2', type: 'text', x: 734, y: 245, text: '6 - ZIG ZAG 1 Hand CRADLE', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t3', type: 'text', x: 266, y: 765, text: '8 - Throwing Your Man Open', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-t4', type: 'text', x: 734, y: 765, text: '7 - In-Tight Feeding on the Run', fontSize: 18, fontWeight: '800' },
+                { id: 'cs-s1p1', type: 'player', x: 110, y: 361 },
+                { id: 'cs-s1p2', type: 'player', x: 422, y: 361 },
+                { id: 'cs-s1b', type: 'balls', x: 84, y: 361 },
+                { id: 'cs-s3p1', type: 'player', x: 630, y: 1141 },
+                { id: 'cs-s3p2', type: 'player', x: 838, y: 1141 },
+                { id: 'balls_kynio8', type: 'balls', x: 448, y: 361 },
+                { id: 'player_rwvzsi', type: 'player', x: 110, y: 335 },
+                { id: 'player_daq4a9', type: 'player', x: 422, y: 335 },
+                { id: 'player_8sbi13', type: 'player', x: 110, y: 309 },
+                { id: 'player_9qclk5', type: 'player', x: 422, y: 309 },
+                { id: 'text_d796zj', type: 'text', x: 110, y: 543, text: 'RH', fontSize: 14 },
+                { id: 'text_3lxibk', type: 'text', x: 422, y: 543, text: 'LH', fontSize: 14 },
+                { id: 'text_74q2cy', type: 'text', x: 552, y: 595, text: 'RH', fontSize: 14 },
+                { id: 'text_32kmj6', type: 'text', x: 916, y: 595, text: 'LH', fontSize: 14 },
+                { id: 'player_dubaxc', type: 'player', x: 838, y: 1167 },
+                { id: 'player_tnmkcv', type: 'player', x: 838, y: 1193 },
+                { id: 'player_y2uvcm', type: 'player', x: 630, y: 1167 },
+                { id: 'player_4msae7', type: 'player', x: 630, y: 1193 },
+                { id: 'cone_0r8xt4', type: 'cone', x: 656, y: 1115 },
+                { id: 'cone_voy8b2', type: 'cone', x: 812, y: 1115 },
+                { id: 'cone_oxm8jx', type: 'cone', x: 734, y: 1011 },
+                { id: 'balls_k48b6o', type: 'balls', x: 916, y: 855 },
+                { id: 'balls_kpjphz', type: 'balls', x: 552, y: 855 },
+                { id: 'cone_e15mvi', type: 'cone', x: 136, y: 933 },
+                { id: 'cone_ketj1i', type: 'cone', x: 396, y: 933 },
+                { id: 'cone_r8c5ey', type: 'cone', x: 214, y: 855 },
+                { id: 'cone_dnbdw7', type: 'cone', x: 318, y: 855 },
+                { id: 'text_02qk2r', type: 'text', x: 916, y: 985, text: 'RH', fontSize: 14 },
+                { id: 'text_gy5fdg', type: 'text', x: 552, y: 985, text: 'LH', fontSize: 14 },
+                { id: 'text_cdr8j8', type: 'text', x: 110, y: 855, text: 'RH', fontSize: 14 },
+                { id: 'text_2berjb', type: 'text', x: 422, y: 855, text: 'LH', fontSize: 14 },
+                { id: 'cone_0jl8va', type: 'cone', x: 136, y: 387 },
+                { id: 'cone_vs79zr', type: 'cone', x: 396, y: 387 },
+                { id: 'cone_uijhpb', type: 'cone', x: 266, y: 465 },
+                { id: 'player_yiyrhm', type: 'player', x: 578, y: 829 },
+                { id: 'player_8fhn4d', type: 'player', x: 890, y: 829 },
+                { id: 'player_oorwz5', type: 'player', x: 552, y: 803 },
+                { id: 'player_y5gcj0', type: 'player', x: 526, y: 777 },
+                { id: 'player_ekvkel', type: 'player', x: 916, y: 803 },
+                { id: 'player_ge8uvc', type: 'player', x: 942, y: 777 },
+                { id: 'cone_944vqc', type: 'cone', x: 656, y: 881 },
+                { id: 'cone_cnklga', type: 'cone', x: 812, y: 881 },
+                { id: 'coach_e5xpae', type: 'coach', x: 864, y: 1115 },
+                { id: 'coach_w8uppo', type: 'coach', x: 604, y: 1115 },
+                { id: 'cone_zw9zhi', type: 'cone', x: 214, y: 1011 },
+                { id: 'cone_siig2l', type: 'cone', x: 318, y: 1011 },
+                { id: 'player_71fz4g', type: 'player', x: 136, y: 1141 },
+                { id: 'player_g93z3y', type: 'player', x: 214, y: 829 },
+                { id: 'player_cf9201', type: 'player', x: 318, y: 829 },
+                { id: 'player_c0gg4g', type: 'player', x: 214, y: 803 },
+                { id: 'player_fw39tx', type: 'player', x: 318, y: 803 },
+                { id: 'balls_xbzn57', type: 'balls', x: 162, y: 1141 },
+                { id: 'balls_owd28w', type: 'balls', x: 370, y: 1141 },
+                { id: 'cone_yk5w1p', type: 'cone', x: 578, y: 309 },
+                { id: 'player_1xexb7', type: 'player', x: 578, y: 283 },
+                { id: 'player_vf55kt', type: 'player', x: 578, y: 257 },
+                { id: 'cone_m038l0', type: 'cone', x: 890, y: 309 },
+                { id: 'player_ia9bhw', type: 'player', x: 578, y: 231 },
+                { id: 'player_246zu5', type: 'player', x: 890, y: 283 },
+                { id: 'player_1j2li1', type: 'player', x: 890, y: 257 },
+                { id: 'player_t02w2f', type: 'player', x: 890, y: 231 },
+                { id: 'cone_rbo8im', type: 'cone', x: 656, y: 361 },
+                { id: 'cone_fa5oaf', type: 'cone', x: 812, y: 361 },
+                { id: 'cone_e23szz', type: 'cone', x: 604, y: 439 },
+                { id: 'cone_inrrxd', type: 'cone', x: 864, y: 439 },
+                { id: 'cone_i79sb3', type: 'cone', x: 136, y: 1115 },
+                { id: 'player_51r1u5', type: 'player', x: 136, y: 1167 },
+                { id: 'player_st33hn', type: 'player', x: 396, y: 1141 },
+                { id: 'cone_y1bx0z', type: 'cone', x: 396, y: 1115 },
+                { id: 'player_ds7vg7', type: 'player', x: 396, y: 1167 }
+              ],
+              arrows: [
+                { id: 'a_fbfb2g', style: 'solid', x1: 370, y1: 413, cx: 344, cy: 439, x2: 266, y2: 439 },
+                { id: 'a_tbesli', style: 'solid', x1: 162, y1: 413, cx: 162, cy: 491, x2: 266, y2: 491 },
+                { id: 'a_lbo3c7', style: 'solid', x1: 266, y1: 491, cx: 344, cy: 491, x2: 344, y2: 439 },
+                { id: 'a_lhkakd', style: 'shot', x1: 344, y1: 439, cx: 292, cy: 387, x2: 266, y2: 361 },
+                { id: 'a_jytkur', style: 'solid', x1: 604, y1: 855, cx: 708, cy: 855, x2: 812, y2: 933 },
+                { id: 'a_lma6b5', style: 'solid', x1: 864, y1: 855, cx: 760, cy: 855, x2: 656, y2: 933 },
+                { id: 'a_7nmf70', style: 'solid', x1: 630, y1: 1115, cx: 630, cy: 1063, x2: 682, y2: 1037 },
+                { id: 'a_7qlwe1', style: 'solid', x1: 838, y1: 1115, cx: 838, cy: 1063, x2: 786, y2: 1037 },
+                { id: 'a_j186y8', style: 'dashed', x1: 812, y1: 933, cx: 734, cy: 985, x2: 682, y2: 1037 },
+                { id: 'a_m6toqk', style: 'dashed', x1: 656, y1: 933, cx: 708, cy: 959, x2: 786, y2: 1037 },
+                { id: 'a_p0f4st', style: 'shot', x1: 682, y1: 1037, cx: 708, cy: 1063, x2: 734, y2: 1089 },
+                { id: 'a_85208m', style: 'shot', x1: 786, y1: 1037, cx: 760, cy: 1063, x2: 734, y2: 1089 },
+                { id: 'a_1itgnn', style: 'solid', x1: 318, y1: 881, cx: 344, cy: 907, x2: 370, y2: 933 },
+                { id: 'a_sw8348', style: 'solid', x1: 214, y1: 881, cx: 188, cy: 907, x2: 162, y2: 933 },
+                { id: 'a_ncqya5', style: 'solid', x1: 162, y1: 933, cx: 188, cy: 959, x2: 240, y2: 1011 },
+                { id: 'a_vaj1cc', style: 'solid', x1: 370, y1: 933, cx: 344, cy: 959, x2: 292, y2: 1011 },
+                { id: 'a_1g7nz4', style: 'dashed', x1: 84, y1: 1037, cx: 162, cy: 1037, x2: 240, y2: 1011 },
+                { id: 'a_r6dqmp', style: 'dashed', x1: 448, y1: 1037, cx: 318, cy: 1037, x2: 292, y2: 1011 },
+                { id: 'a_6h0kfy', style: 'solid', x1: 578, y1: 335, cx: 604, cy: 361, x2: 630, y2: 361 },
+                { id: 'a_hwism4', style: 'solid', x1: 890, y1: 335, cx: 864, cy: 361, x2: 838, y2: 361 },
+                { id: 'a_4p43q4', style: 'solid', x1: 838, y1: 361, cx: 864, cy: 387, x2: 890, y2: 439 },
+                { id: 'a_51re1f', style: 'solid', x1: 630, y1: 361, cx: 604, cy: 387, x2: 578, y2: 439 },
+                { id: 'a_ld7tsi', style: 'solid', x1: 578, y1: 439, cx: 604, cy: 517, x2: 682, y2: 517 },
+                { id: 'a_8nwpqa', style: 'shot', x1: 682, y1: 517, cx: 708, cy: 491, x2: 734, y2: 465 },
+                { id: 'a_m23d20', style: 'solid', x1: 890, y1: 439, cx: 864, cy: 517, x2: 786, y2: 517 },
+                { id: 'a_bn2afv', style: 'shot', x1: 786, y1: 517, cx: 760, cy: 491, x2: 734, y2: 465 },
+                { id: 'a_2kwpt5', style: 'solid', x1: 110, y1: 1115, cx: 84, cy: 1089, x2: 84, y2: 1037 },
+                { id: 'a_075a2l', style: 'solid', x1: 422, y1: 1115, cx: 448, cy: 1089, x2: 448, y2: 1037 }
+              ]
+            })
+          }
+        ],
+        halfField: [],
+        fullField: []
+      };
+
+      const DEFAULT_STATION_LABELS = ['STATION 1', 'STATION 2', 'STATION 3', 'STATION 4'];
 
       const JR_LIONS_POSITIONS = ['O', 'M1', 'M2', 'M3', 'A1', 'A2', 'A3', 'D1', 'D2', 'D3', 'LSM', 'FO'];
       const OPPONENT_POSITIONS = ['D', 'A1', 'A2', 'A3', 'M1', 'M2', 'M3', 'D1', 'D2', 'D3', 'LSM', 'FO'];
 
+      const CONE_COLORS = [
+        { id: 'orange', label: 'Orange', fill: '#f97316', stroke: '#9a3412' },
+        { id: 'yellow', label: 'Yellow', fill: '#facc15', stroke: '#854d0e' },
+        { id: 'green',  label: 'Green',  fill: '#22c55e', stroke: '#166534' },
+        { id: 'blue',   label: 'Blue',   fill: '#3b82f6', stroke: '#1e3a8a' },
+        { id: 'red',    label: 'Red',    fill: '#ef4444', stroke: '#991b1b' },
+        { id: 'white',  label: 'White',  fill: '#f8fafc', stroke: '#475569' }
+      ];
+
       const THEMES = {
         whiteboard: {
           pageBg: '#ffffff',
-          fieldBg: '#ffffff',
-          line: '#0f172a',
-          dot: 'rgba(15,23,42,0.14)',
-          labelFill: '#0b3d2e',
-          subLine: '#475569',
-          creaseFill: '#f1f5f9',
           bannerBg: '#0b3d2e',
           bannerText: '#ffffff',
-          bannerSub: '#e2e8f0',
+          bannerSub: '#a7f3d0',
           legendBg: '#f8fafc',
           legendBorder: '#cbd5e1',
           legendText: '#0f172a',
+          fieldBg: '#ffffff',
+          line: '#0f172a',
+          creaseFill: 'rgba(148, 163, 184, 0.14)',
+          labelFill: '#0b3d2e',
+          dot: 'rgba(15, 23, 42, 0.18)',
           arrowDark: '#0f172a',
-          arrowShot: '#b91c1c',
-          arrowPass: '#0369a1'
+          arrowPass: '#0369a1',
+          arrowShot: '#b91c1c'
         },
         turf: {
-          pageBg: '#14532d',
-          fieldBg: '#166534',
-          line: '#ffffff',
-          dot: 'rgba(255,255,255,0.16)',
-          labelFill: '#f2c230',
-          subLine: 'rgba(255,255,255,0.75)',
-          creaseFill: 'rgba(255,255,255,0.16)',
+          pageBg: '#ecfdf5',
           bannerBg: '#0b3d2e',
           bannerText: '#ffffff',
-          bannerSub: '#d1fae5',
-          legendBg: '#0f4c35',
-          legendBorder: '#1f6f50',
-          legendText: '#f8fafc',
-          arrowDark: '#f8fafc',
-          arrowShot: '#fca5a5',
-          arrowPass: '#bae6fd'
+          bannerSub: '#fde68a',
+          legendBg: '#ffffff',
+          legendBorder: '#86efac',
+          legendText: '#0f172a',
+          fieldBg: '#166534',
+          line: '#ffffff',
+          creaseFill: 'rgba(255, 255, 255, 0.12)',
+          labelFill: '#0b3d2e',
+          dot: 'rgba(255, 255, 255, 0.22)',
+          arrowDark: '#ffffff',
+          arrowPass: '#bae6fd',
+          arrowShot: '#fde047'
         }
       };
 
@@ -544,8 +954,21 @@
       };
 
       /* ======================== DEFAULT DATA ======================== */
-      function defaultGoals(layoutKey) {
+      function defaultGoals(layoutKey, stationCount = 4) {
         if (layoutKey === 'stations4') {
+          if (stationCount === 2) {
+            return [
+              { id: 'g-s1', type: 'goal', x: 500, y: 309, rot: 0,   defaultGoal: true },
+              { id: 'g-s2', type: 'goal', x: 500, y: 985, rot: 180, defaultGoal: true }
+            ];
+          }
+          if (stationCount === 3) {
+            return [
+              { id: 'g-s1', type: 'goal', x: 266, y: 309, rot: 0,   defaultGoal: true },
+              { id: 'g-s2', type: 'goal', x: 734, y: 309, rot: 0,   defaultGoal: true },
+              { id: 'g-s3', type: 'goal', x: 500, y: 985, rot: 180, defaultGoal: true }
+            ];
+          }
           return [
             { id: 'g-s1', type: 'goal', x: 266, y: 309, rot: 0,   defaultGoal: true },
             { id: 'g-s2', type: 'goal', x: 734, y: 309, rot: 0,   defaultGoal: true },
@@ -573,10 +996,11 @@
         const base = {
           title: titles[layoutKey].title,
           subtitle: titles[layoutKey].subtitle,
-          items: defaultGoals(layoutKey),
+          items: defaultGoals(layoutKey, 4),
           arrows: []
         };
         if (layoutKey === 'stations4') {
+          base.stationCount = 4;
           base.stationLabels = [...DEFAULT_STATION_LABELS];
         }
         return base;
@@ -733,13 +1157,17 @@
         }
         const items = Array.isArray(data.items) ? data.items.filter(i => i.type !== 'goal').length : 0;
         const arrows = Array.isArray(data.arrows) ? data.arrows.length : 0;
+        if (layoutKey === 'stations4') {
+          const sc = [2, 3, 4].includes(Number(data.stationCount)) ? Number(data.stationCount) : 4;
+          return `${sc} stations • ${items} item${items === 1 ? '' : 's'} • ${arrows} arrow${arrows === 1 ? '' : 's'}`;
+        }
         return `${items} item${items === 1 ? '' : 's'} • ${arrows} arrow${arrows === 1 ? '' : 's'}`;
       }
 
       function renderTemplatesModal() {
         const layoutNames = {
           practicePlan: 'Practice Plan',
-          stations4: '4 Stations',
+          stations4: 'Stations',
           halfField: 'Half Field',
           fullField: 'Full Field'
         };
@@ -755,11 +1183,93 @@
 
         const list = document.getElementById('tpl-list');
         list.innerHTML = '';
+        const builtIns = BUILTIN_TEMPLATES[activeTemplateTab] || [];
         const arr = savedTemplates[activeTemplateTab] || [];
+
+        const mkSectionLabel = (text) => {
+          const h = document.createElement('div');
+          h.className = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-500 pt-1 pb-0.5';
+          h.textContent = text;
+          return h;
+        };
+
+        if (builtIns.length > 0) {
+          list.appendChild(mkSectionLabel('Built-In Templates'));
+          builtIns.forEach(tpl => {
+            const card = document.createElement('div');
+            card.className = 'bg-emerald-50/70 rounded-xl border border-emerald-200 shadow-xs p-3.5 flex items-center justify-between gap-3 flex-wrap';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-[160px] flex-1';
+            const titleRow = document.createElement('div');
+            titleRow.className = 'flex items-center gap-2 flex-wrap';
+            const nameEl = document.createElement('div');
+            nameEl.className = 'text-sm font-extrabold text-slate-900 truncate';
+            nameEl.textContent = tpl.name;
+            const badge = document.createElement('span');
+            badge.className = 'px-1.5 py-0.5 rounded bg-[#0b3d2e] text-[#f2c230] text-[9px] font-extrabold uppercase tracking-wide shrink-0';
+            badge.textContent = 'Built-In';
+            titleRow.appendChild(nameEl);
+            titleRow.appendChild(badge);
+            const metaEl = document.createElement('div');
+            metaEl.className = 'text-[11px] font-medium text-slate-600 mt-0.5';
+            metaEl.textContent = formatTemplateSummary(activeTemplateTab, tpl.data);
+            info.appendChild(titleRow);
+            info.appendChild(metaEl);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1.5 flex-wrap shrink-0';
+
+            const mkAct = (label, fn, cls) => {
+              const b = document.createElement('button');
+              b.textContent = label;
+              b.className = `h-7 px-2.5 rounded-lg text-[11px] font-bold border cursor-pointer whitespace-nowrap ${cls}`;
+              b.onclick = fn;
+              return b;
+            };
+
+            actions.appendChild(mkAct('Load', () => {
+              pushUndo();
+              if (activeTemplateTab === 'practicePlan') {
+                state.practicePlan = clone(tpl.data);
+              } else {
+                state.boards[activeTemplateTab] = normalizeBoard(activeTemplateTab, clone(tpl.data));
+              }
+              state.layout = activeTemplateTab;
+              selectedItemIds.clear();
+              selectedArrowId = null;
+              saveState();
+              document.getElementById('templates-modal').classList.add('hidden');
+              render();
+              showToast(`Loaded "${tpl.name}"`);
+            }, 'bg-[#0b3d2e] hover:bg-emerald-800 text-[#f2c230] border-[#0b3d2e]'));
+
+            actions.appendChild(mkAct('Duplicate', () => {
+              const dup = {
+                id: uid('tpl'),
+                name: `${tpl.name} (Copy)`,
+                updatedAt: new Date().toISOString(),
+                data: clone(tpl.data)
+              };
+              savedTemplates[activeTemplateTab].unshift(dup);
+              saveTemplatesStore();
+              renderTemplatesModal();
+              showToast(`Copied "${tpl.name}" to My Saved Templates`);
+            }, 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'));
+
+            card.appendChild(info);
+            card.appendChild(actions);
+            list.appendChild(card);
+          });
+        }
+
+        if (builtIns.length > 0 || arr.length > 0) {
+          list.appendChild(mkSectionLabel('My Saved Templates'));
+        }
 
         if (arr.length === 0) {
           const empty = document.createElement('div');
-          empty.className = 'text-center py-8 px-4 rounded-xl border border-dashed border-slate-300 bg-white text-slate-500 text-xs font-medium';
+          empty.className = 'text-center py-6 px-4 rounded-xl border border-dashed border-slate-300 bg-white text-slate-500 text-xs font-medium';
           empty.textContent = `No saved ${layoutNames[activeTemplateTab]} templates yet. Enter a name above and click "+ Save Current" to create one.`;
           list.appendChild(empty);
           return;
@@ -881,6 +1391,7 @@
           arrows: Array.isArray(b.arrows) ? b.arrows.map(ar => ({ ...ar })) : []
         };
         if (layoutKey === 'stations4') {
+          out.stationCount = [2, 3, 4].includes(Number(b.stationCount)) ? Number(b.stationCount) : 4;
           out.stationLabels = (Array.isArray(b.stationLabels) && b.stationLabels.length === 4)
             ? b.stationLabels.map((lbl, i) => String(lbl || DEFAULT_STATION_LABELS[i]))
             : [...DEFAULT_STATION_LABELS];
@@ -1023,6 +1534,13 @@
       function updateControls() {
         const isField = state.layout !== 'practicePlan';
         document.getElementById('layout-select').value = state.layout;
+        const stCountSel = document.getElementById('station-count-select');
+        if (state.layout === 'stations4') {
+          stCountSel.classList.remove('hidden');
+          stCountSel.value = String(state.boards.stations4.stationCount || 4);
+        } else {
+          stCountSel.classList.add('hidden');
+        }
         document.getElementById('theme-select').value = state.theme;
         document.getElementById('btn-undo').disabled = undoStack.length === 0;
         document.getElementById('btn-redo').disabled = redoStack.length === 0;
@@ -1173,7 +1691,7 @@
           linkSel.className = 'h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold';
           [
             ['all', 'All / Team'],
-            ['stations4', '4 Stations'],
+            ['stations4', 'Stations'],
             ['halfField', 'Half Field'],
             ['fullField', 'Full Field']
           ].forEach(([v, lbl]) => {
@@ -1580,9 +2098,16 @@
         // Field markings layer
         const fieldG = svgEl('g');
         if (layoutKey === 'stations4') {
+          const stCount = [2, 3, 4].includes(Number(board.stationCount)) ? Number(board.stationCount) : 4;
           fieldG.appendChild(svgEl('rect', { x: 32, y: fTop, width: 936, height: fH, fill: theme.fieldBg, stroke: theme.line, 'stroke-width': 3 }));
-          fieldG.appendChild(svgEl('line', { x1: 500, y1: fTop, x2: 500, y2: dims.fieldBottom, stroke: theme.line, 'stroke-width': 2.5 }));
+          // Horizontal midline divider (used across 2, 3, and 4 stations)
           fieldG.appendChild(svgEl('line', { x1: 32, y1: fTop + fH / 2, x2: 968, y2: fTop + fH / 2, stroke: theme.line, 'stroke-width': 2.5 }));
+          // Vertical divider: full height for 4 stations, top half only for 3 stations, none for 2 stations
+          if (stCount === 4) {
+            fieldG.appendChild(svgEl('line', { x1: 500, y1: fTop, x2: 500, y2: dims.fieldBottom, stroke: theme.line, 'stroke-width': 2.5 }));
+          } else if (stCount === 3) {
+            fieldG.appendChild(svgEl('line', { x1: 500, y1: fTop, x2: 500, y2: fTop + fH / 2, stroke: theme.line, 'stroke-width': 2.5 }));
+          }
 
           const stLabels = board.stationLabels || DEFAULT_STATION_LABELS;
           const addStLbl = (idx, x, y, text, anchor) => {
@@ -1597,10 +2122,19 @@
             t.appendChild(tip);
             fieldG.appendChild(t);
           };
-          addStLbl(0, 266, fTop - 8, stLabels[0], 'middle');
-          addStLbl(1, 734, fTop - 8, stLabels[1], 'middle');
-          addStLbl(2, 266, dims.fieldBottom + 22, stLabels[2], 'middle');
-          addStLbl(3, 734, dims.fieldBottom + 22, stLabels[3], 'middle');
+          if (stCount === 2) {
+            addStLbl(0, 500, fTop - 8, stLabels[0], 'middle');
+            addStLbl(1, 500, dims.fieldBottom + 22, stLabels[1], 'middle');
+          } else if (stCount === 3) {
+            addStLbl(0, 266, fTop - 8, stLabels[0], 'middle');
+            addStLbl(1, 734, fTop - 8, stLabels[1], 'middle');
+            addStLbl(2, 500, dims.fieldBottom + 22, stLabels[2], 'middle');
+          } else {
+            addStLbl(0, 266, fTop - 8, stLabels[0], 'middle');
+            addStLbl(1, 734, fTop - 8, stLabels[1], 'middle');
+            addStLbl(2, 266, dims.fieldBottom + 22, stLabels[2], 'middle');
+            addStLbl(3, 734, dims.fieldBottom + 22, stLabels[3], 'middle');
+          }
         } else if (layoutKey === 'halfField') {
           const fw = 936, fx = 500 - fw / 2;
           const pxPerYd = fw / 60;
@@ -1999,9 +2533,26 @@
       }
 
       function wireEvents() {
-        // Layout & Theme
+        // Layout, Station Count & Theme
         document.getElementById('layout-select').addEventListener('change', e => {
           state.layout = e.target.value;
+          selectedItemIds.clear();
+          selectedArrowId = null;
+          saveState(); render();
+        });
+        document.getElementById('station-count-select').addEventListener('change', e => {
+          const nextCount = Number(e.target.value);
+          if (![2, 3, 4].includes(nextCount)) return;
+          const b = state.boards.stations4;
+          if ((b.stationCount || 4) === nextCount) return;
+          pushUndo();
+          b.stationCount = nextCount;
+          const defaultTitles = ['2-Station Practice Layout', '3-Station Practice Layout', '4-Station Practice Layout'];
+          if (defaultTitles.includes(b.title)) {
+            b.title = `${nextCount}-Station Practice Layout`;
+          }
+          const nonDefaultItems = b.items.filter(it => !(it.type === 'goal' && it.defaultGoal));
+          b.items = [...defaultGoals('stations4', nextCount), ...nonDefaultItems];
           selectedItemIds.clear();
           selectedArrowId = null;
           saveState(); render();
@@ -2035,7 +2586,7 @@
           openConfirmModal('Clear Drills?', 'Remove all players, cones, balls, notes, and arrows on this layout? Default goals will reset into position.', () => {
             pushUndo();
             const b = getCurrentBoard();
-            b.items = defaultGoals(state.layout);
+            b.items = defaultGoals(state.layout, b.stationCount || 4);
             b.arrows = [];
             selectedItemIds.clear(); selectedArrowId = null;
             saveState(); render();
